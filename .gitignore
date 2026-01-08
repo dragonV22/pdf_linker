@@ -1,0 +1,120 @@
+# Python関連
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+config/service-account.json
+*.egg-info/
+.installed.cfg
+*.egg
+
+# 仮想環境
+venv/
+.venv/
+ENV/
+
+# 環境変数・シークレット・認証情報
+.env
+.env.*
+config.json
+*.key
+*.pem
+service-account-key.json
+encryption.key
+.encryption_key
+cookies.txt
+.initialized
+
+# データベースファイル（ローカル開発用）
+*.db
+*.sqlite
+*.sqlite3
+
+# アップロード・結果ファイル
+uploads/*
+!uploads/.keep
+results/*
+!results/.keep
+exports/*
+!exports/.keep
+history_data/
+logs/
+data/
+
+# テスト用ファイル
+test_*.pdf
+test_*.py
+
+# ログファイル
+*.log
+*-debug.log
+error_summary.txt
+
+# セッションファイル
+flask_session/
+
+# IDEの設定
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OSの生成ファイル
+.DS_Store
+Thumbs.db
+
+# Claude Code設定（開発支援ツール）
+.claude/
+
+# バックアップファイル
+*.backup
+*.backup*
+*.bak
+*.original
+*.fixed
+*.fixed_backup
+
+# Windows専用ファイル
+*.bat
+*.exe
+autorun.inf
+
+# デバッグ・テストスクリプト
+debug_*.py
+fix_*.py
+check_*.py
+simple_*.py
+reset_*.py
+verify_*.py
+test_*.py
+setup_*.py
+setup_*.bat
+
+# 未使用・サンプルディレクトリ
+sample-app/
+webapp_deploy/
+webapp_deploy_backup/
+public/
+monitoring/
+
+# Firebaseエミュレーター設定
+.firebaserc
+
+# 不要なドキュメントファイル
+gemini.md
+codex.md
+nvm
+=8.0.0

@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block title %}Contact Admin{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-lg animate__animated animate__fadeIn">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="bi bi-envelope-fill me-2"></i>Contact Administrator</h4>
+                </div>
+                <div class="card-body p-4">
+                    <div class="text-center mb-4">
+                        <div class="display-1 text-primary mb-3">
+                            <i class="bi bi-chat-dots"></i>
+                        </div>
+                        <h2 class="mb-3">Paid Membership Registration & Inquiries</h2>
+                        <p class="lead text-muted">Please feel free to contact us regarding paid membership registration or technical questions.</p>
+                    </div>
+
+                    <div class="alert alert-info">
+                        <div class="d-flex">
+                            <div class="me-3">
+                                <i class="bi bi-info-circle-fill fs-3"></i>
+                            </div>
+                            <div>
+                                <h5>About Paid Membership</h5>
+                                <p class="mb-0">
+                                    Paid members can access the settings page in live mode and use external APIs.
+                                    For details, please see the <a href="{{ url_for('membership_info') }}" class="alert-link">Paid Membership Information</a> page.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <form id="contactForm" class="mt-4">
+                        <div class="mb-3">
+                            <label for="name" class="form-label">Name</label>
+                            <input type="text" class="form-control" id="name" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Email Address</label>
+                            <input type="email" class="form-control" id="email" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="subject" class="form-label">Subject</label>
+                            <select class="form-select" id="subject" required>
+                                <option value="" selected disabled>Please select</option>
+                                <option value="membership">Paid Membership Registration</option>
+                                <option value="technical">Technical Question</option>
+                                <option value="feedback">Feedback</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="message" class="form-label">Message</label>
+                            <textarea class="form-control" id="message" rows="5" required></textarea>
+                        </div>
+                        <div class="d-grid gap-2">
+                            <button type="button" class="btn btn-primary btn-lg" onclick="sendEmail()">
+                                <i class="bi bi-send me-2"></i>Send
+                            </button>
+                        </div>
+                    </form>
+
+                    <div class="alert alert-success mt-4 d-none" id="successMessage">
+                        <div class="d-flex">
+                            <div class="me-3">
+                                <i class="bi bi-check-circle-fill fs-3"></i>
+                            </div>
+                            <div>
+                                <h5>Message Sent</h5>
+                                <p class="mb-0">Your message has been sent. Please wait for a reply from the administrator.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-danger mt-4 d-none" id="errorMessage">
+                        <div class="d-flex">
+                            <div class="me-3">
+                                <i class="bi bi-exclamation-triangle-fill fs-3"></i>
+                            </div>
+                            <div>
+                                <h5>Error</h5>
+                                <p class="mb-0">Failed to send message. Please contact us directly at the following email address.</p>
+                                <p class="mb-0 mt-2"><strong>{{ admin_email }}</strong></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer bg-light text-center py-3">
+                    <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left me-2"></i>Return to Home
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function sendEmail() {
+    // Get form data
+    const name = document.getElementById('name').value;
+    const email = document.getElementById('email').value;
+    const subject = document.getElementById('subject').value;
+    const message = document.getElementById('message').value;
+    
+    // Input validation
+    if (!name || !email || !subject || !message) {
+        alert('Please fill in all fields');
+        return;
+    }
+    
+    // Open email client
+    const subjectText = `[PDF PayPal System] ${document.getElementById('subject').options[document.getElementById('subject').selectedIndex].text}`;
+    const bodyText = `Name: ${name}\nEmail: ${email}\n\n${message}`;
+    const mailtoUrl = `mailto:{{ admin_email }}?subject=${encodeURIComponent(subjectText)}&body=${encodeURIComponent(bodyText)}`;
+    
+    // Open email client in new window
+    window.open(mailtoUrl);
+    
+    // Show success message
+    document.getElementById('successMessage').classList.remove('d-none');
+    document.getElementById('contactForm').reset();
+    
+    // Hide success message after 5 seconds
+    setTimeout(() => {
+        document.getElementById('successMessage').classList.add('d-none');
+    }, 5000);
+}
+</script>
+{% endblock %}

@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>History Details: {{ filename }} - PDF Batch Processing & PayPal Payment Link Generation</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.3/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        /* Mobile optimization */
+        @media (max-width: 768px) {
+            .table-responsive {
+                font-size: 0.8rem;
+            }
+            
+            .table th, .table td {
+                padding: 0.5rem 0.25rem;
+                vertical-align: middle;
+            }
+            
+            .badge {
+                font-size: 0.7rem;
+                padding: 0.25rem 0.5rem;
+            }
+            
+            .btn-sm {
+                font-size: 0.7rem;
+                padding: 0.25rem 0.5rem;
+            }
+            
+            .fw-bold.fs-5 {
+                font-size: 1rem !important;
+            }
+            
+            /* Make provider column icons smaller */
+            .provider-badge {
+                font-size: 0.6rem;
+                padding: 0.2rem 0.4rem;
+            }
+            
+            .provider-badge i {
+                font-size: 0.8rem;
+            }
+        }
+        
+        @media (max-width: 576px) {
+            .container {
+                padding-left: 10px;
+                padding-right: 10px;
+            }
+            
+            .card-body {
+                padding: 1rem;
+            }
+            
+            .table th:first-child,
+            .table td:first-child {
+                min-width: 80px;
+            }
+            
+            .btn-sm .btn-text {
+                display: none;
+            }
+            
+            .d-flex.gap-2 {
+                flex-direction: column;
+                gap: 0.5rem !important;
+            }
+            
+            .display-5 {
+                font-size: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-light bg-light">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="bi bi-file-earmark-pdf text-danger"></i> PDF Processing & PayPal Payment Link Generation System
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/"><i class="bi bi-house"></i> Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active" href="/history"><i class="bi bi-clock-history"></i> History</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/settings"><i class="bi bi-gear"></i> Settings</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container py-4">
+        <header class="pb-3 mb-4 border-bottom">
+            <div class="d-flex align-items-center">
+                <h1 class="display-5 fw-bold">History Details</h1>
+            </div>
+        </header>
+
+        <div class="row">
+            <div class="col-md-10 mx-auto">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">File: {{ filename }}</h5>
+                        <a href="/history" class="btn btn-secondary mb-3"><i class="bi bi-arrow-left"></i> Back to History List</a>
+                        
+                        {% if results %}
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-hover">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Filename</th>
+                                            <th>Customer Name</th>
+                                            <th>Amount</th>
+                                            <th>Payment Provider</th>
+                                            <th>Payment Link</th>
+                                            <th>Payment Status</th>
+                                            <th>Processing Date/Time</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for item in results %}
+                                        <tr>
+                                            <td>{{ item.filename or item.ファイル名 }}</td>
+                                            <td class="fw-bold fs-5 text-primary">{{ item.formatted_customer or item.customer or item.customer_name or item.顧客名 }}</td>
+                                            <td>{{ item.formatted_amount or item.amount or item.金額 }}</td>
+                                            <td>
+                                                {% set payment_link = item.payment_link or item.決済リンク %}
+                                                {% if payment_link %}
+                                                    {% if 'paypal.com' in payment_link %}
+                                                        <span class="badge bg-primary provider-badge">
+                                                            <i class="fab fa-paypal me-1"></i>PayPal
+                                                        </span>
+                                                    {% elif 'stripe.com' in payment_link or 'stripe' in (item.payment_provider or '') %}
+                                                        <span class="badge bg-info provider-badge">
+                                                            <i class="fab fa-stripe me-1"></i>Stripe
+                                                        </span>
+                                                    {% else %}
+                                                        <span class="badge bg-secondary provider-badge">
+                                                            <i class="bi bi-credit-card me-1"></i>{{ item.payment_provider or 'Unknown' }}
+                                                        </span>
+                                                    {% endif %}
+                                                {% else %}
+                                                    <span class="text-muted">-</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                {% if item.payment_link or item.決済リンク %}
+                                                    <a href="{{ item.payment_link or item.決済リンク }}" target="_blank" class="btn btn-sm btn-primary" onclick="window.open('{{ item.payment_link or item.決済リンク }}', '_blank'); return true;">
+                                                        <i class="bi bi-link-45deg"></i> Payment Link
+                                                    </a>
+                                                    <button class="btn btn-sm btn-outline-secondary ms-1 copy-link-btn" data-link="{{ item.payment_link or item.決済リンク }}" title="Copy link">
+                                                        <i class="bi bi-clipboard"></i>
+                                                    </button>
+                                                {% else %}
+                                                    <span class="text-muted">No link</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                {% if item.payment_status == "COMPLETED" %}
+                                                    <div class="d-flex align-items-center gap-2">
+                                                        <span class="badge bg-success"><i class="bi bi-check-circle"></i> Paid</span>
+                                                        {% set payment_link = item.payment_link or item.決済リンク %}
+                                                        {% set customer = item.formatted_customer or item.customer or item.顧客名 or '' %}
+                                                        {% set amount_value = item.formatted_amount or item.amount or item.金額 or '' %}
+                                                        {% set order_id = item.order_id or '' %}
+                                                        {% if not order_id and payment_link %}
+                                                            {% if 'token=' in payment_link %}
+                                                                {% set order_id = payment_link.split('token=')[1].split('&')[0] %}
+                                                            {% elif '/c/' in payment_link %}
+                                                                {% set order_id = payment_link.split('/c/')[1].split('?')[0] %}
+                                                            {% endif %}
+                                                        {% endif %}
+                                                        <button class="btn btn-sm btn-outline-primary receipt-preview-btn" title="Show receipt" onclick="showReceiptPreview('{{ order_id }}', '{{ customer }}', '{{ amount_value }}')">
+                                                            <i class="bi bi-receipt"></i> <span class="btn-text">Receipt</span>
+                                                        </button>
+                                                        <button class="btn btn-sm btn-outline-success pdf-export-btn" title="Save as PDF" onclick="generateReceiptPDF('{{ order_id }}', '{{ customer }}', '{{ amount_value }}')">
+                                                            <i class="bi bi-file-earmark-pdf"></i> <span class="btn-text">PDF</span>
+                                                        </button>
+                                                        {% if order_id and (order_id.startswith('cs_') or order_id.startswith('pi_') or order_id.startswith('plink_')) %}
+                                                        <button class="btn btn-sm btn-outline-info stripe-status-btn" title="Check/Update Stripe payment status" onclick="updateStripePaymentStatus('{{ order_id }}', this)">
+                                                            <i class="bi bi-arrow-clockwise"></i> <span class="btn-text">Update Stripe</span>
+                                                        </button>
+                                                        {% endif %}
+                                                    </div>
+                                                {% elif item.payment_status == "PENDING" %}
+                                                    {% set payment_link = item.payment_link or item.決済リンク %}
+                                                    {% set order_id = item.order_id or '' %}
+                                                    {% if not order_id and payment_link %}
+                                                        {% if 'token=' in payment_link %}
+                                                            {% set order_id = payment_link.split('token=')[1].split('&')[0] %}
+                                                        {% elif '/c/' in payment_link %}
+                                                            {% set order_id = payment_link.split('/c/')[1].split('?')[0] %}
+                                                        {% endif %}
+                                                    {% endif %}
+                                                    <div class="d-flex align-items-center gap-2" data-payment-status="PENDING" data-order-id="{{ order_id }}">
+                                                        <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split"></i> Processing</span>
+                                                        {% if order_id %}
+                                                            {% if order_id.startswith('cs_') or order_id.startswith('pi_') or order_id.startswith('plink_') %}
+                                                                <button class="btn btn-sm btn-outline-info" onclick="updateStripePaymentStatus('{{ order_id }}', this)" title="Update Stripe payment status">
+                                                                    <i class="bi bi-arrow-clockwise"></i> Update Stripe
+                                                                </button>
+                                                            {% else %}
+                                                                <button class="btn btn-sm btn-outline-primary" onclick="updatePaymentStatus('{{ order_id }}', this)" title="Update PayPal payment status">
+                                                                    <i class="bi bi-arrow-clockwise"></i> Update PayPal
+                                                                </button>
+                                                            {% endif %}
+                                                        {% endif %}
+                                                    </div>
+                                                {% elif item.payment_status == "FAILED" %}
+                                                    <span class="badge bg-danger"><i class="bi bi-x-circle"></i> Failed</span>
+                                                {% else %}
+                                                    <div class="d-flex align-items-center gap-2">
+                                                        <span class="badge bg-secondary"><i class="bi bi-question-circle"></i> Unpaid</span>
+                                                        {% set payment_link = item.payment_link or item.決済リンク %}
+                                                        {% if payment_link %}
+                                                            {% set order_id = payment_link.split('token=')[1].split('&')[0] if 'token=' in payment_link else (payment_link.split('/c/')[1].split('?')[0] if '/c/' in payment_link else '') %}
+                                                            {% if order_id %}
+                                                                <button class="btn btn-sm btn-outline-primary" onclick="updatePaymentStatus('{{ order_id }}', this)" title="Update payment status">
+                                                                    <i class="bi bi-arrow-clockwise"></i>
+                                                                </button>
+                                                            {% endif %}
+                                                        {% endif %}
+                                                    </div>
+                                                {% endif %}
+                                            </td>
+                                            <td>{{ item.timestamp or item.処理日時 }}</td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% else %}
+                            <div class="alert alert-warning">No history data found.</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Copy success notification modal -->
+    <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 5">
+        <div id="copyToast" class="toast align-items-center text-white bg-success border-0" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body">
+                    <i class="bi bi-check-circle-fill me-2"></i> Payment link copied to clipboard
+                </div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Link copy functionality
+        document.addEventListener('DOMContentLoaded', function() {
+            // Auto-check unpaid items on page load
+            setTimeout(checkPendingPayments, 2000);
+            
+            // Check unpaid items every 30 seconds
+            setInterval(checkPendingPayments, 30000);
+            // Set up copy button event listeners
+            const copyButtons = document.querySelectorAll('.copy-link-btn');
+            copyButtons.forEach(button => {
+                button.addEventListener('click', function() {
+                    const link = this.getAttribute('data-link');
+                    
+                    // Check if clipboard API is available
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(link).then(() => {
+                            // Show copy success notification
+                            const toast = new bootstrap.Toast(document.getElementById('copyToast'));
+                            toast.show();
+                        }).catch(err => {
+                            console.error('Failed to copy to clipboard:', err);
+                            // Fallback method
+                            fallbackCopyTextToClipboard(link);
+                        });
+                    } else {
+                        // Fallback method
+                        fallbackCopyTextToClipboard(link);
+                    }
+                });
+            });
+            
+            // Fallback clipboard copy functionality
+            function fallbackCopyTextToClipboard(text) {
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                
+                // Prevent scrolling
+                textArea.style.top = '0';
+                textArea.style.left = '0';
+                textArea.style.position = 'fixed';
+                textArea.style.opacity = '0';
+                
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                
+                try {
+                    const successful = document.execCommand('copy');
+                    if (successful) {
+                        const toast = new bootstrap.Toast(document.getElementById('copyToast'));
+                        toast.show();
+                    } else {
+                        console.error('Failed to copy to clipboard');
+                    }
+                } catch (err) {
+                    console.error('Failed to copy to clipboard:', err);
+                }
+                
+                document.body.removeChild(textArea);
+            }
+
+            // Enhance payment link click events
+            const paymentLinks = document.querySelectorAll('a[href^="https://www.paypal.com"]');
+            paymentLinks.forEach(link => {
+                link.addEventListener('click', function(e) {
+                    // Prevent default behavior
+                    e.preventDefault();
+                    // Open link in new window
+                    const url = this.getAttribute('href');
+                    window.open(url, '_blank');
+                });
+            });
+            
+            // PDF export button click events
+            const pdfExportButtons = document.querySelectorAll('.pdf-export-btn');
+            pdfExportButtons.forEach(button => {
+                button.addEventListener('click', function(e) {
+                    // Change button text
+                    const btnText = this.querySelector('.btn-text');
+                    if (btnText) {
+                        const originalText = btnText.textContent;
+                        btnText.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Processing...';
+                    } else {
+                        this.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Processing...';
+                    }
+                    
+                    // Disable button
+                    this.classList.add('disabled');
+                    
+                    // Show notification
+                    const alertDiv = document.createElement('div');
+                    alertDiv.className = 'alert alert-info mt-3 pdf-export-alert';
+                    alertDiv.innerHTML = '<i class="bi bi-info-circle"></i> Processing PDF export. Please wait...';
+                    
+                    // Identify where to show notification
+                    const container = document.querySelector('.container');
+                    if (container) {
+                        // Remove existing notification if present
+                        const existingAlert = container.querySelector('.pdf-export-alert');
+                        if (existingAlert) {
+                            existingAlert.remove();
+                        }
+                        container.insertBefore(alertDiv, container.firstChild.nextSibling);
+                    }
+                    
+                    // Continue normal action (open link)
+                    // Note: Do not cancel this event
+                });
+            });
+        });
+        
+        // Function to update payment status
+        async function updatePaymentStatus(orderId, button) {
+            try {
+                // Disable button
+                button.disabled = true;
+                const originalIcon = button.innerHTML;
+                button.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>';
+                
+                // Call API
+                const response = await fetch(`/api/update_payment_status?order_id=${encodeURIComponent(orderId)}`, {
+                    method: 'GET'
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    // Reload page on success
+                    showNotification('Payment status updated', 'success');
+                    setTimeout(() => {
+                        location.reload();
+                    }, 1000);
+                } else {
+                    showNotification(result.message || 'Failed to update payment status', 'error');
+                    // Restore button
+                    button.disabled = false;
+                    button.innerHTML = originalIcon;
+                }
+            } catch (error) {
+                console.error('Payment status update error:', error);
+                showNotification('An error occurred', 'error');
+                // Restore button
+                button.disabled = false;
+                button.innerHTML = originalIcon;
+            }
+        }
+        
+        // Function to show notification
+        function showNotification(message, type = 'info') {
+            const alertClass = type === 'success' ? 'alert-success' : 
+                              type === 'error' ? 'alert-danger' : 'alert-info';
+            
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert ${alertClass} alert-dismissible fade show`;
+            alertDiv.innerHTML = `
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            
+            const container = document.querySelector('.container');
+            if (container) {
+                container.insertBefore(alertDiv, container.firstChild);
+                
+                // Auto remove after 5 seconds
+                setTimeout(() => {
+                    if (alertDiv.parentNode) {
+                        alertDiv.remove();
+                    }
+                }, 5000);
+            }
+        }
+        
+        // Receipt PDF generation function
+        async function generateReceiptPDF(orderId, customerName, amount) {
+            try {
+                // Dynamically generate receipt HTML
+                const receiptHTML = createReceiptHTML(orderId, customerName, amount);
+                
+                // Temporarily add to DOM
+                const tempDiv = document.createElement('div');
+                tempDiv.innerHTML = receiptHTML;
+                tempDiv.style.position = 'absolute';
+                tempDiv.style.left = '-9999px';
+                tempDiv.style.top = '-9999px';
+                tempDiv.style.width = '800px';
+                document.body.appendChild(tempDiv);
+                
+                const receiptElement = tempDiv.querySelector('.receipt-document');
+                
+                // Generate PDF with html2canvas
+                const canvas = await html2canvas(receiptElement, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff'
+                });
+                
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                
+                const imgData = canvas.toDataURL('image/png');
+                const imgWidth = 190;
+                const pageHeight = 297;
+                const imgHeight = (canvas.height * imgWidth) / canvas.width;
+                let heightLeft = imgHeight;
+                
+                let position = 10;
+                
+                pdf.addImage(imgData, 'PNG', 10, position, imgWidth, imgHeight);
+                heightLeft -= pageHeight;
+                
+                while (heightLeft >= 0) {
+                    position = heightLeft - imgHeight + 10;
+                    pdf.addPage();
+                    pdf.addImage(imgData, 'PNG', 10, position, imgWidth, imgHeight);
+                    heightLeft -= pageHeight;
+                }
+                
+                const fileName = `Receipt_${orderId}_${new Date().toISOString().split('T')[0]}.pdf`;
+                pdf.save(fileName);
+                
+                // Remove temporary element
+                document.body.removeChild(tempDiv);
+                
+                showNotification('PDF saved', 'success');
+                
+            } catch (error) {
+                console.error('PDF generation error:', error);
+                showNotification('An error occurred while generating PDF', 'error');
+            }
+        }
+        
+        // Function to generate receipt HTML
+        function createReceiptHTML(orderId, customerName, amount) {
+            const currentDate = new Date().toLocaleDateString('ja-JP');
+            
+            return `
+                <div class="receipt-document" style="width: 800px; padding: 40px; background: white; font-family: 'Noto Sans JP', sans-serif;">
+                    <div style="text-align: center; margin-bottom: 30px;">
+                        <h1 style="font-size: 28px; margin-bottom: 10px; color: #333;">Receipt</h1>
+                        <p style="font-size: 16px; color: #666; margin: 0;">領収書</p>
+                    </div>
+                    
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 30px;">
+                        <div>
+                            <h3 style="font-size: 18px; margin-bottom: 10px; color: #333;">Issuer Information</h3>
+                            <p style="margin: 5px 0; font-size: 14px;">Nayuta.It.Solution</p>
+                            <p style="margin: 5px 0; font-size: 14px;">長瀬</p>
+                            <p style="margin: 5px 0; font-size: 14px;">〒700-0804 岡山県岡山市北区中井町２丁目４－８</p>
+                            <p style="margin: 5px 0; font-size: 14px;">TEL: 086-230-3547</p>
+                            <p style="margin: 5px 0; font-size: 14px;">Email: nayuta.inc@gmail.com</p>
+                        </div>
+                        <div style="text-align: right;">
+                            <p style="margin: 5px 0; font-size: 14px;"><strong>Receipt Number</strong></p>
+                            <p style="margin: 5px 0; font-size: 14px;">${orderId}</p>
+                            <p style="margin: 5px 0; font-size: 14px; margin-top: 20px;"><strong>Issue Date</strong></p>
+                            <p style="margin: 5px 0; font-size: 14px;">${currentDate}</p>
+                        </div>
+                    </div>
+                    
+                    <div style="margin-bottom: 30px;">
+                        <h3 style="font-size: 18px; margin-bottom: 10px; color: #333;">Customer Information</h3>
+                        <p style="margin: 5px 0; font-size: 16px; font-weight: bold;">${customerName}</p>
+                    </div>
+                    
+                    <div style="margin-bottom: 30px;">
+                        <h3 style="font-size: 18px; margin-bottom: 15px; color: #333;">Payment Details</h3>
+                        <table style="width: 100%; border-collapse: collapse; border: 1px solid #ddd;">
+                            <thead>
+                                <tr style="background-color: #f8f9fa;">
+                                    <th style="border: 1px solid #ddd; padding: 12px; text-align: left; font-size: 14px;">Item</th>
+                                    <th style="border: 1px solid #ddd; padding: 12px; text-align: center; font-size: 14px;">Quantity</th>
+                                    <th style="border: 1px solid #ddd; padding: 12px; text-align: right; font-size: 14px;">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td style="border: 1px solid #ddd; padding: 12px; font-size: 14px;">Facility Usage Fee</td>
+                                    <td style="border: 1px solid #ddd; padding: 12px; text-align: center; font-size: 14px;">1</td>
+                                    <td style="border: 1px solid #ddd; padding: 12px; text-align: right; font-size: 14px;">$${amount}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div style="text-align: right; margin-top: 15px; padding: 15px; background-color: #f8f9fa; border: 1px solid #ddd;">
+                            <p style="margin: 0; font-size: 18px; font-weight: bold;">Total Amount: $${amount}</p>
+                        </div>
+                    </div>
+                    
+                    <div style="margin-bottom: 30px;">
+                        <h3 style="font-size: 18px; margin-bottom: 10px; color: #333;">Payment Information</h3>
+                        <p style="margin: 5px 0; font-size: 14px;">Payment Method: Online Payment</p>
+                        <p style="margin: 5px 0; font-size: 14px;">Payment Date: ${currentDate}</p>
+                        <p style="margin: 5px 0; font-size: 14px;">Transaction ID: ${orderId}</p>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Function to auto-check unpaid items
+        async function autoCheckPaymentStatus() {
+            const maxChecks = 30; // Maximum 30 checks (approximately 15 seconds)
+            
+            for (let i = 0; i < maxChecks; i++) {
+                try {
+                    // Check all processing items on current page
+                    const pendingItems = document.querySelectorAll('[data-payment-status="PENDING"]');
+                    
+                    for (const item of pendingItems) {
+                        const orderId = item.getAttribute('data-order-id');
+                        if (!orderId) continue;
+                        
+                        // Use dedicated API for Stripe payments
+                        if (orderId.startsWith('cs_') || orderId.startsWith('pi_') || orderId.startsWith('plink_')) {
+                            const response = await fetch(`/api/stripe_payment_status/${encodeURIComponent(orderId)}`);
+                            const result = await response.json();
+                            
+                            if (result.success && result.status === 'COMPLETED') {
+                                console.log(`Stripe payment completed detected: ${orderId}`);
+                                // Reload page (once only)
+                                location.reload();
+                                return;
+                            }
+                        } else {
+                            // Use conventional API for PayPal payments
+                            const response = await fetch(`/api/check_payment_status?order_id=${encodeURIComponent(orderId)}`);
+                            const result = await response.json();
+                            
+                            if (result.success && result.status === 'COMPLETED') {
+                                console.log(`PayPal payment completed detected: ${orderId}`);
+                                // Reload page (once only)
+                                location.reload();
+                                return;
+                            }
+                        }
+                    }
+                } catch (error) {
+                    console.error('Auto-check error:', error);
+                }
+                
+                // Wait a bit between each check
+                await new Promise(resolve => setTimeout(resolve, 500));
+            }
+        }
+
+        // Function to check unpaid items
+        async function checkPendingPayments() {
+            console.log('Starting automatic check of unpaid items');
+            
+            try {
+                // Only check if there are processing payments
+                const pendingItems = document.querySelectorAll('[data-payment-status="PENDING"]');
+                if (pendingItems.length === 0) {
+                    console.log('No processing payments');
+                    return;
+                }
+                
+                console.log(`Checking ${pendingItems.length} processing payments`);
+                
+                for (const item of pendingItems) {
+                    const orderId = item.getAttribute('data-order-id');
+                    if (!orderId) continue;
+                    
+                    try {
+                        let response;
+                        // Use dedicated API for Stripe payments
+                        if (orderId.startsWith('cs_') || orderId.startsWith('pi_') || orderId.startsWith('plink_')) {
+                            response = await fetch(`/api/stripe_payment_status/${encodeURIComponent(orderId)}`);
+                        } else {
+                            // Use conventional API for PayPal payments
+                            response = await fetch(`/api/check_payment_status?order_id=${encodeURIComponent(orderId)}`);
+                        }
+                        
+                        const result = await response.json();
+                        
+                        if (result.success && result.status === 'COMPLETED') {
+                            console.log(`Payment completed detected: ${orderId} - Reloading page`);
+                            // Reload page when payment is completed
+                            location.reload();
+                            return;
+                        }
+                    } catch (error) {
+                        console.error(`Payment status check error (${orderId}):`, error);
+                    }
+                }
+            } catch (error) {
+                console.error('Unpaid items check error:', error);
+            }
+        }
+
+        // Start auto-check on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            // Only start auto-check if there are processing payments
+            const pendingItems = document.querySelectorAll('[data-payment-status="PENDING"]');
+            if (pendingItems.length > 0) {
+                console.log(`Starting monitoring of ${pendingItems.length} processing payments`);
+                autoCheckPaymentStatus();
+                
+                // Also start periodic checks
+                setTimeout(checkPendingPayments, 2000);
+                setInterval(checkPendingPayments, 30000);
+            }
+        });
+
+        // Receipt preview display function
+        function showReceiptPreview(orderId, customerName, amount) {
+            if (!orderId) {
+                alert('Order ID not found');
+                return;
+            }
+
+            // Generate receipt HTML
+            const receiptHtml = generateReceiptHTML(orderId, customerName, amount);
+            
+            // Set content in modal
+            document.getElementById('receiptPreviewContent').innerHTML = receiptHtml;
+            
+            // Show modal
+            const modal = new bootstrap.Modal(document.getElementById('receiptPreviewModal'));
+            modal.show();
+        }
+
+        // Receipt HTML generation function
+        function generateReceiptHTML(orderId, customerName, amount) {
+            const currentDate = new Date().toLocaleDateString('ja-JP');
+            const currentTime = new Date().toLocaleString('ja-JP');
+            
+            // Normalize customer name (apply template)
+            let displayName = customerName || 'Customer';
+            if (displayName && displayName.trim() && displayName !== 'Customer') {
+                displayName = displayName.trim();
+                // Use as is if already has "様" or "殿"
+                if (!displayName.endsWith('様') && !displayName.endsWith('殿')) {
+                    displayName += ' 様';
+                }
+            } else {
+                displayName = 'Customer 様';
+            }
+
+            // Normalize amount
+            let displayAmount = amount || '$0';
+            if (!displayAmount.startsWith('$')) {
+                displayAmount = '$' + displayAmount;
+            }
+
+            return `
+                <div class="receipt-document" style="max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; font-family: 'Noto Sans JP', sans-serif;">
+                    <div class="text-center mb-4">
+                        <h2 class="fw-bold">Receipt</h2>
+                        <h3 class="fw-bold">領収書</h3>
+                    </div>
+                    
+                    <div class="row mb-4">
+                        <div class="col-6">
+                            <h6 class="fw-bold">Issuer Information</h6>
+                            <p class="mb-1">Nayuta.It.Solution</p>
+                            <p class="mb-1">長瀬</p>
+                            <p class="mb-1">〒700-0804 岡山県岡山市北区中井町２丁目４−８</p>
+                            <p class="mb-1">TEL: 086-230-3547</p>
+                            <p class="mb-1">Email: nayuta.inc@gmail.com</p>
+                        </div>
+                        <div class="col-6 text-end">
+                            <h6 class="fw-bold">Receipt Number</h6>
+                            <p class="mb-1">${orderId}</p>
+                            <h6 class="fw-bold mt-3">Issue Date</h6>
+                            <p class="mb-1">${currentDate}</p>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <h6 class="fw-bold">Customer Information</h6>
+                        <p class="mb-1">${displayName}</p>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <h6 class="fw-bold">Payment Details</h6>
+                        <table class="table table-bordered">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Item</th>
+                                    <th>Quantity</th>
+                                    <th class="text-end">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Facility Usage Fee</td>
+                                    <td>1</td>
+                                    <td class="text-end">${displayAmount}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        
+                        <div class="row">
+                            <div class="col-8"></div>
+                            <div class="col-4">
+                                <table class="table table-bordered">
+                                    <tr class="table-light">
+                                        <th>Total Amount</th>
+                                        <td class="text-end fw-bold">${displayAmount}</td>
+                                    </tr>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <h6 class="fw-bold">Payment Information</h6>
+                        <p class="mb-1">Payment Method: Stripe</p>
+                        <p class="mb-1">Transaction ID: ${orderId}</p>
+                        <p class="mb-1">Payment Date/Time: ${currentTime}</p>
+                    </div>
+                    
+                    <div class="text-center mt-4">
+                        <p class="mb-1">Thank you very much.</p>
+                        <p class="mb-0">※This receipt can be used as an official receipt.</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Print function
+        function printReceipt() {
+            const printContent = document.getElementById('receiptPreviewContent').innerHTML;
+            const printWindow = window.open('', '_blank');
+            printWindow.document.write(`
+                <html>
+                <head>
+                    <title>Receipt</title>
+                    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+                    <style>
+                        @media print {
+                            body { margin: 0; }
+                            .receipt-document { border: none !important; }
+                        }
+                    </style>
+                </head>
+                <body>
+                    ${printContent}
+                </body>
+                </html>
+            `);
+            printWindow.document.close();
+            printWindow.print();
+        }
+
+        // Stripe payment status update function
+        async function updateStripePaymentStatus(orderId, button) {
+            if (!orderId) {
+                showNotification('Order ID not found', 'error');
+                return;
+            }
+
+            try {
+                // Disable button
+                button.disabled = true;
+                const originalContent = button.innerHTML;
+                button.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Updating...';
+
+                // Call Stripe payment status API
+                const response = await fetch(`/api/stripe_payment_status/${encodeURIComponent(orderId)}`, {
+                    method: 'GET'
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    // Success handling
+                    let message = `✅ Stripe payment status updated\n`;
+                    message += `Status: ${result.status}`;
+                    
+                    if (result.details) {
+                        if (result.details.customer_name) {
+                            message += `\nCustomer Name: ${result.details.customer_name}`;
+                        }
+                        if (result.details.customer_email) {
+                            message += `\nEmail: ${result.details.customer_email}`;
+                        }
+                        if (result.details.amount_total || result.details.amount) {
+                            const amount = result.details.amount_total || result.details.amount;
+                            const currency = result.details.currency || 'USD';
+                            const displayAmount = currency === 'USD' ? amount : (amount / 100);
+                            message += `\nAmount: $${displayAmount.toLocaleString()}`;
+                        }
+                    }
+
+                    showNotification(message, 'success');
+
+                    // Reload page if payment is completed
+                    if (result.status === 'COMPLETED') {
+                        setTimeout(() => {
+                            location.reload();
+                        }, 1500);
+                    }
+                } else {
+                    showNotification(`❌ ${result.message || 'Failed to get Stripe payment status'}`, 'error');
+                }
+            } catch (error) {
+                console.error('Stripe payment status update error:', error);
+                showNotification('❌ Communication error occurred', 'error');
+            } finally {
+                // Restore button
+                button.disabled = false;
+                button.innerHTML = originalContent;
+            }
+        }
+    </script>
+
+    <!-- Receipt preview modal -->
+    <div class="modal fade" id="receiptPreviewModal" tabindex="-1" aria-labelledby="receiptPreviewModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="receiptPreviewModalLabel">Receipt Preview</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="receiptPreviewContent">
+                        <!-- Receipt content will be dynamically inserted here -->
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-success" onclick="printReceipt()">
+                        <i class="bi bi-printer"></i> Print
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

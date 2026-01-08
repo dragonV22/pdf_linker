@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Settings - PDF Processing & PayPal Payment Link Generation System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.3/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .settings-card {
+            border-radius: 15px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+        .card-header {
+            background-color: #f1f8ff;
+            border-bottom: 1px solid #dee2e6;
+            border-radius: 15px 15px 0 0 !important;
+        }
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+        .btn-save {
+            background-color: #0070ba;
+            border-color: #0070ba;
+        }
+        .btn-save:hover {
+            background-color: #005ea6;
+            border-color: #005ea6;
+        }
+        .status-badge {
+            font-size: 0.8rem;
+            padding: 0.4rem 0.7rem;
+        }
+        .mode-badge {
+            font-size: 0.7rem;
+            padding: 0.3rem 0.6rem;
+            margin-left: 8px;
+            vertical-align: middle;
+        }
+        .tooltip-icon {
+            cursor: help;
+            color: #6c757d;
+        }
+        .api-status {
+            font-size: 0.9rem;
+        }
+        
+        /* Additional responsive design optimization */
+        @media (max-width: 768px) {
+            .settings-card {
+                margin-bottom: 15px;
+            }
+            
+            .card-header h5 {
+                font-size: 1.1rem;
+            }
+            
+            .form-group {
+                margin-bottom: 1rem;
+            }
+            
+            .btn {
+                font-size: 0.9rem;
+                padding: 0.5rem 1rem;
+            }
+            
+            .status-badge {
+                font-size: 0.7rem;
+                padding: 0.3rem 0.5rem;
+            }
+            
+            .d-flex.justify-content-between {
+                flex-direction: column;
+                gap: 1rem;
+            }
+            
+            .d-flex.justify-content-between > div {
+                text-align: center;
+            }
+            
+            .alert {
+                font-size: 0.9rem;
+                padding: 0.75rem;
+            }
+            
+            .input-group-text {
+                padding: 0.5rem;
+            }
+            
+            .form-check-label {
+                font-size: 0.9rem;
+            }
+        }
+        
+        @media (max-width: 576px) {
+            .container {
+                padding-left: 10px;
+                padding-right: 10px;
+            }
+            
+            .card-body {
+                padding: 1rem;
+            }
+            
+            .btn-group-vertical .btn {
+                margin-bottom: 0.5rem;
+            }
+            
+            .table-responsive {
+                font-size: 0.8rem;
+            }
+            
+            .notification-toast {
+                right: 10px !important;
+                left: 10px !important;
+                min-width: auto !important;
+                max-width: calc(100vw - 20px);
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-light bg-light">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="bi bi-file-earmark-pdf text-danger"></i> PDF AI Processing & Payment Link Generation
+                {% if paypal_mode == 'live' %}
+                <span class="badge bg-success mode-badge">Production</span>
+                {% else %}
+                <span class="badge bg-warning mode-badge">Sandbox</span>
+                {% endif %}
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/"><i class="bi bi-house"></i> Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active" href="/settings"><i class="bi bi-gear"></i> Settings</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container py-5">
+        <h2 class="mb-4"><i class="bi bi-gear"></i> System Settings</h2>
+        
+        {% if message %}
+        <div class="alert alert-{{ message_type }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        {% endif %}
+        
+        
+        <div class="row">
+            <div class="col-lg-8">
+                <div class="card settings-card">
+                    <div class="card-header">
+                        <h5 class="mb-0">
+                            <i class="bi bi-paypal text-primary"></i> PayPal Settings
+                            {% if paypal_status %}
+                            <span class="badge bg-success status-badge float-end">Connected</span>
+                            {% else %}
+                            <span class="badge bg-warning status-badge float-end">Not Connected</span>
+                            {% endif %}
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <form action="/settings/save_paypal" method="post" id="paypal-settings-form">
+                            <div class="form-group">
+                                <label for="paypal_mode">
+                                    Environment Mode
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Sandbox: Test environment, Live: Actual payments will be processed"></i>
+                                </label>
+                                <select class="form-select" id="paypal_mode" name="paypal_mode" 
+                                        {% if not is_admin %}disabled{% endif %}>
+                                    <option value="sandbox" {% if config.paypal_mode == 'sandbox' or not config.paypal_mode %}selected{% endif %}>Sandbox</option>
+                                    <option value="live" {% if config.paypal_mode == 'live' %}selected{% endif %}>Live</option>
+                                </select>
+                                {% if not is_admin %}
+                                <small class="text-muted">Only administrators can change environment mode</small>
+                                {% endif %}
+                                <div class="mt-2">
+                                    <span class="badge {% if config.paypal_mode == 'live' %}bg-success{% else %}bg-warning{% endif %} p-2">
+                                        <i class="bi {% if config.paypal_mode == 'live' %}bi-lightning-charge{% else %}bi-tools{% endif %}"></i>
+                                        Current: {% if config.paypal_mode == 'live' %}Production Environment{% else %}Sandbox Environment{% endif %}
+                                    </span>
+                                </div>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="paypal_client_id">
+                                    PayPal Client ID
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Client ID obtained from PayPal Developer Portal"></i>
+                                </label>
+                                <input type="text" class="form-control" id="paypal_client_id" name="client_id" 
+                                       value="{{ config.client_id }}" 
+                                       {% if not is_admin and paypal_mode == 'live' %}disabled{% endif %}
+                                       placeholder="Enter Client ID obtained from PayPal Developer Portal">
+                                {% if not is_admin and paypal_mode == 'live' %}
+                                <small class="text-muted">Only administrators can change Client ID in production environment</small>
+                                {% endif %}
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="paypal_client_secret">
+                                    PayPal Client Secret
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Client Secret obtained from PayPal Developer Portal"></i>
+                                </label>
+                                <div class="input-group">
+                                    <input type="password" class="form-control" id="paypal_client_secret" name="client_secret" 
+                                           value="{{ config.client_secret }}" 
+                                           {% if not is_admin and paypal_mode == 'live' %}disabled{% endif %}
+                                           placeholder="Enter Client Secret obtained from PayPal Developer Portal">
+                                    <div class="input-group-append">
+                                        <div class="input-group-text">
+                                            <div class="form-check form-switch">
+                                                <input class="form-check-input" type="checkbox" id="show_secret">
+                                                <label class="form-check-label" for="show_secret">Show</label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% if not is_admin and paypal_mode == 'live' %}
+                                <small class="text-muted">Only administrators can change Client Secret in production environment</small>
+                                {% endif %}
+                            </div>
+
+                            <div class="form-group mt-3 mb-3">
+                                <button type="button" class="btn btn-outline-secondary btn-sm me-2" id="test_paypal_connection_button">
+                                    <i class="bi bi-shield-check"></i> Test PayPal Connection
+                                </button>
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                    <i class="bi bi-check-circle"></i> Save PayPal Settings
+                                </button>
+                                <div id="paypal_connection_status" class="mt-2" style="min-height: 20px;"></div>
+                            </div>
+                            
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Payment Provider Settings Section -->
+        <div class="row">
+            <div class="col-lg-8">
+                <div class="card settings-card">
+                    <div class="card-header">
+                        <h5 class="mb-0">
+                            <i class="fab fa-stripe text-info"></i> Stripe Settings
+                            {% if stripe_status %}
+                            <span class="badge bg-success status-badge float-end">Connected</span>
+                            {% else %}
+                            <span class="badge bg-warning status-badge float-end">Not Connected</span>
+                            {% endif %}
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <!-- Stripe Settings -->
+                        <form action="/settings/save_stripe" method="post" id="stripe-settings-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            
+                            <div class="form-group">
+                                <label for="stripe_mode">
+                                    Stripe Environment Mode
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="test: Test environment, live: Production environment"></i>
+                                </label>
+                                <select class="form-select" id="stripe_mode" name="stripe_mode">
+                                    <option value="test" {% if config.stripe_mode == 'test' %}selected{% endif %}>Test</option>
+                                    <option value="live" {% if config.stripe_mode == 'live' %}selected{% endif %}>Live</option>
+                                </select>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="stripe_publishable_key_test">
+                                    Stripe Publishable Key (Test)
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Test Publishable Key obtained from Stripe Dashboard"></i>
+                                </label>
+                                <input type="text" class="form-control" id="stripe_publishable_key_test" name="stripe_publishable_key_test" 
+                                       value="{{ config.stripe_publishable_key_test }}" 
+                                       placeholder="pk_test_...">
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="stripe_secret_key_test">
+                                    Stripe Secret Key (Test)
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Test Secret Key obtained from Stripe Dashboard"></i>
+                                </label>
+                                <input type="password" class="form-control" id="stripe_secret_key_test" name="stripe_secret_key_test" 
+                                       value="{{ config.stripe_secret_key_test }}" 
+                                       placeholder="sk_test_...">
+                            </div>
+                            
+                            <div class="form-group mt-3 mb-3">
+                                <button type="button" class="btn btn-info btn-sm" id="test_stripe_connection">
+                                    <i class="bi bi-shield-check"></i> Test Stripe Connection
+                                </button>
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                    <i class="bi bi-check-circle"></i> Save Stripe Settings
+                                </button>
+                            </div>
+                            <div id="stripe_connection_status" class="mt-2" style="min-height: 20px;"></div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+                                </label>
+                                <select class="form-select" id="stripe_mode" name="stripe_mode">
+                                    <option value="test" {% if config.stripe_mode == 'test' %}selected{% endif %}>Test</option>
+                                    <option value="live" {% if config.stripe_mode == 'live' %}selected{% endif %}>Live</option>
+                                </select>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="stripe_publishable_key_test">
+                                    Stripe Publishable Key (Test)
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Test Publishable Key obtained from your Stripe Dashboard (starts with pk_test_)"></i>
+                                </label>
+                                <input type="text" class="form-control" id="stripe_publishable_key_test" name="stripe_publishable_key_test" 
+                                       value="{{ config.stripe_publishable_key_test or '' }}" 
+                                       placeholder="pk_test_...">
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="stripe_secret_key_test">
+                                    Stripe Secret Key (Test)
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Test Secret Key obtained from your Stripe Dashboard (starts with sk_test_)"></i>
+                                </label>
+                                <div class="input-group">
+                                    <input type="password" class="form-control" id="stripe_secret_key_test" name="stripe_secret_key_test" 
+                                           value="{{ config.stripe_secret_key_test or '' }}" 
+                                           placeholder="sk_test_...">
+                                    <div class="input-group-append">
+                                        <div class="input-group-text">
+                                            <div class="form-check form-switch">
+                                                <input class="form-check-input" type="checkbox" id="show_stripe_secret_test">
+                                                <label class="form-check-label" for="show_stripe_secret_test">Show</label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="stripe_publishable_key_live">
+                                    Stripe Publishable Key (Live)
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Live Publishable Key obtained from your Stripe Dashboard (starts with pk_live_)"></i>
+                                </label>
+                                <input type="text" class="form-control" id="stripe_publishable_key_live" name="stripe_publishable_key_live" 
+                                       value="{{ config.stripe_publishable_key_live or '' }}" 
+                                       placeholder="pk_live_...">
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="stripe_secret_key_live">
+                                    Stripe Secret Key (Live)
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Live Secret Key obtained from your Stripe Dashboard (starts with sk_live_)"></i>
+                                </label>
+                                <div class="input-group">
+                                    <input type="password" class="form-control" id="stripe_secret_key_live" name="stripe_secret_key_live" 
+                                           value="{{ config.stripe_secret_key_live or '' }}" 
+                                           placeholder="sk_live_...">
+                                    <div class="input-group-append">
+                                        <div class="input-group-text">
+                                            <div class="form-check form-switch">
+                                                <input class="form-check-input" type="checkbox" id="show_stripe_secret_live">
+                                                <label class="form-check-label" for="show_stripe_secret_live">Show</label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-group mt-3 mb-3">
+                                <button type="button" class="btn btn-outline-info btn-sm me-2" id="test_stripe_connection_button">
+                                    <i class="bi bi-shield-check"></i> Test Stripe Connection
+                                </button>
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                    <i class="bi bi-check-circle"></i> Save Stripe Settings
+                                </button>
+                            </div>
+                            <div id="stripe_connection_status" class="mt-2" style="min-height: 20px;"></div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+<!-- Advanced Settings Section -->
+<div class="row mt-4">
+    <div class="col-lg-8">
+        <div class="card settings-card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-sliders"></i> Advanced Settings
+                </h5>
+            </div>
+            <div class="card-body">
+                <form action="/settings/save_advanced" method="post" id="advanced-settings-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <!-- Payment Link Settings -->
+                    <div class="form-group">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <label for="payment_link_expire_days">Payment Link Expiration (Days)</label>
+                                <input type="number" class="form-control" id="payment_link_expire_days" 
+                                       name="payment_link_expire_days" 
+                                       value="{{ config.payment_link_expire_days or 30 }}" 
+                                       min="1" max="365">
+                                <small class="form-text text-muted">Set between 1-365 days</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label>&nbsp;</label>
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" 
+                                           id="payment_link_auto_tax" name="payment_link_auto_tax" 
+                                           {% if config.payment_link_auto_tax %}checked{% endif %}>
+                                    <label class="form-check-label" for="payment_link_auto_tax">
+                                        Enable Automatic Tax Calculation
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    
+                    <hr>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-circle"></i> Save Advanced Settings
+                        </button>
+                        
+                        <div>
+                            <button type="button" class="btn btn-outline-warning btn-sm me-2" id="clear_cache_btn">
+                                <i class="bi bi-trash"></i> Clear Cache
+                            </button>
+                            <button type="button" class="btn btn-outline-info btn-sm me-2" id="reset_advanced_settings">
+                                <i class="bi bi-arrow-clockwise"></i> Reset to Default
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="validate_all_settings">
+                                <i class="bi bi-check2-square"></i> Validate All Settings
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+            <div class="col-lg-4">
+                <div class="card settings-card">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="bi bi-info-circle"></i> System Information</h5>
+                    </div>
+                    <div class="card-body">
+                        <p><strong>Application Version:</strong> 1.0.0</p>
+                        <p><strong>Last Updated:</strong> September 21, 2025</p>
+                        
+                        <hr>
+                        
+                        <h6>API Status</h6>
+                        <div class="api-status">
+                            <p>
+                                <i class="bi {% if paypal_status %}bi-check-circle-fill text-success{% else %}bi-x-circle-fill text-danger{% endif %}"></i>
+                                PayPal API: {% if paypal_status %}Connected{% else %}Not Connected{% endif %}
+                            </p>
+                        </div>
+                        
+                        <hr>
+                        
+                        <a href="/settings/export" class="btn btn-sm btn-outline-secondary w-100 mb-2">
+                            <i class="bi bi-download"></i> Export Settings
+                        </a>
+                        <a href="#" class="btn btn-sm btn-outline-secondary w-100" data-bs-toggle="modal" data-bs-target="#importModal">
+                            <i class="bi bi-upload"></i> Import Settings
+                        </a>
+                    </div>
+                </div>
+                
+                <div class="card settings-card">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="bi bi-question-circle"></i> Help</h5>
+                    </div>
+                    <div class="card-body">
+                        <p><strong>How to Get PayPal API Keys:</strong></p>
+                        <ol>
+                            <li>Log in to <a href="https://developer.paypal.com/" target="_blank">PayPal Developer Portal</a></li>
+                            <li>Select "My Apps & Credentials" from "Dashboard"</li>
+                            <li>Create or verify API keys (Client ID and Secret)</li>
+                        </ol>
+                        
+                        <p><strong>How to Get AI OCR API:</strong></p>
+                        <ul>
+                            <li><a href="https://cloud.google.com/vision" target="_blank">Google Cloud Vision API</a> - High-precision Japanese OCR</li>
+                            <li><a href="https://azure.microsoft.com/ja-jp/products/form-recognizer" target="_blank">Azure Form Recognizer</a> - AI specialized for invoices</li>
+                            <li><a href="https://github.com/tesseract-ocr/tesseract" target="_blank">Tesseract OCR</a> - Open source (no API key required)</li>
+                        </ul>
+                        
+                        <p><a href="https://github.com/user/pdf-stripe-batch" target="_blank" class="text-decoration-none">
+                            <i class="bi bi-github"></i> Project Repository
+                        </a></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Save button moved below settings, so removed here -->
+    
+    <!-- Import Modal -->
+    <div class="modal fade" id="importModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Import Settings</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form action="/settings/import" method="post" enctype="multipart/form-data">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="mb-3">
+                            <label for="settings_file" class="form-label">Settings File (.json)</label>
+                            <input class="form-control" type="file" id="settings_file" name="settings_file" accept=".json">
+                        </div>
+                        <div class="text-end">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Import</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Hidden file inputs for import -->
+    <input type="file" id="import_paypal_file" accept=".json" style="display: none;">
+    <input type="file" id="import_stripe_file" accept=".json" style="display: none;">
+    <input type="file" id="import_all_file" accept=".json" style="display: none;">
+
+    <script>
+        // Function to show notification
+        function showNotification(message, type = 'info') {
+            // Create notification container
+            const notificationContainer = document.createElement('div');
+            notificationContainer.className = `alert alert-${type} alert-dismissible fade show notification-toast`;
+            notificationContainer.setAttribute('role', 'alert');
+            notificationContainer.style.position = 'fixed';
+            notificationContainer.style.top = '20px';
+            notificationContainer.style.right = '20px';
+            notificationContainer.style.zIndex = '9999';
+            notificationContainer.style.minWidth = '300px';
+            notificationContainer.style.boxShadow = '0 4px 8px rgba(0,0,0,0.1)';
+            
+            // Set notification content
+            notificationContainer.innerHTML = `
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            `;
+            
+            // Add notification to page
+            document.body.appendChild(notificationContainer);
+            
+            // Automatically close notification after 5 seconds
+            setTimeout(() => {
+                notificationContainer.classList.remove('show');
+                setTimeout(() => {
+                    document.body.removeChild(notificationContainer);
+                }, 300);
+            }, 5000);
+        }
+        
+        // Initialize tooltips
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+        
+        // Toggle PayPal password visibility
+        document.getElementById('show_secret').addEventListener('change', function() {
+            var secretField = document.getElementById('paypal_client_secret');
+            secretField.type = this.checked ? 'text' : 'password';
+        });
+        
+        // Toggle Stripe Secret Key visibility
+        const showStripeSecret = document.getElementById('show_stripe_secret');
+        if (showStripeSecret) {
+            showStripeSecret.addEventListener('change', function() {
+                var secretField = document.getElementById('stripe_secret_key');
+                secretField.type = this.checked ? 'text' : 'password';
+            });
+        }
+        
+        // Toggle OCR API key visibility
+        const showOcrApiKey = document.getElementById('show_ocr_api_key');
+        if (showOcrApiKey) {
+            showOcrApiKey.addEventListener('change', function() {
+                var apiKeyField = document.getElementById('ocr_api_key');
+                apiKeyField.type = this.checked ? 'text' : 'password';
+            });
+        }
+        
+        // Toggle AI OCR settings visibility
+        const useAiOcr = document.getElementById('use_ai_ocr');
+        if (useAiOcr) {
+            useAiOcr.addEventListener('change', function() {
+                var ocrSettings = document.getElementById('ocr_settings');
+                if (ocrSettings) {
+                    if (this.checked) {
+                        ocrSettings.classList.remove('d-none');
+                    } else {
+                        ocrSettings.classList.add('d-none');
+                    }
+                }
+            });
+        }
+
+        // PayPal connection test
+        document.getElementById('test_paypal_connection_button').addEventListener('click', function() {
+            const button = this;
+            const statusDiv = document.getElementById('paypal_connection_status');
+            const clientId = document.getElementById('paypal_client_id').value;
+            const clientSecret = document.getElementById('paypal_client_secret').value;
+            const mode = document.getElementById('paypal_mode').value;
+            
+            // Get CSRF token (automatically inserted by Flask template)
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+
+            statusDiv.innerHTML = '<span class="text-muted"><i class="bi bi-arrow-repeat"></i> Testing...</span>';
+            button.disabled = true;
+
+            fetch('/settings/test_connection', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken || ''
+                },
+                body: JSON.stringify({
+                    client_id: clientId,
+                    client_secret: clientSecret,
+                    paypal_mode: mode
+                })
+            })
+            .then(response => {
+                if (!response.ok) {
+                    // Handle HTTP errors (e.g., 400, 500)
+                    return response.json().then(errData => {
+                        throw new Error(errData.message || `Server error: ${response.status}`);
+                    });
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    // Update connection status to "Connected" on success
+                    statusDiv.innerHTML = `<span class="text-success"><i class="bi bi-check-circle-fill"></i> ${data.message}</span>`;
+                    
+                    // Update status badge to "Connected"
+                    const statusBadge = document.querySelector('.status-badge');
+                    if (statusBadge) {
+                        statusBadge.className = 'badge bg-success status-badge float-end';
+                        statusBadge.textContent = 'Connected';
+                    }
+                    
+                    // Show success notification
+                    showNotification('PayPal API connection completed!', 'success');
+                } else {
+                    statusDiv.innerHTML = `<span class="text-danger"><i class="bi bi-exclamation-triangle-fill"></i> ${data.message}</span>`;
+                    
+                    // Update status badge to "Not Connected"
+                    const statusBadge = document.querySelector('.status-badge');
+                    if (statusBadge) {
+                        statusBadge.className = 'badge bg-warning status-badge float-end';
+                        statusBadge.textContent = 'Not Connected';
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('PayPal connection test error:', error);
+                statusDiv.innerHTML = `<span class="text-danger"><i class="bi bi-exclamation-triangle-fill"></i> ${error.message || 'An error occurred during connection test.'}</span>`;
+            })
+            .finally(() => {
+                button.disabled = false;
+            });
+        });
+        
+        // Stripe connection test
+        const testStripeButton = document.getElementById('test_stripe_connection_button');
+        if (testStripeButton) {
+            testStripeButton.addEventListener('click', function() {
+                const button = this;
+                const statusDiv = document.getElementById('stripe_connection_status');
+                const publishableKey = document.getElementById('stripe_publishable_key').value;
+                const secretKey = document.getElementById('stripe_secret_key').value;
+                const mode = document.getElementById('stripe_mode').value;
+                
+                // Get CSRF token
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+
+                statusDiv.innerHTML = '<span class="text-muted"><i class="bi bi-arrow-repeat"></i> Testing...</span>';
+                button.disabled = true;
+
+                fetch('/settings/test_stripe_connection', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken || ''
+                    },
+                    body: JSON.stringify({
+                        publishable_key: publishableKey,
+                        secret_key: secretKey,
+                        stripe_mode: mode
+                    })
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        return response.json().then(data => {
+                            throw new Error(data.error || `HTTP ${response.status}`);
+                        });
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success) {
+                        statusDiv.innerHTML = `<span class="text-success"><i class="bi bi-check-circle-fill"></i> ${data.message}</span>`;
+                        if (data.details) {
+                            const details = data.details;
+                            let detailsHtml = '<div class="mt-2 small text-muted">';
+                            if (details.account_id) detailsHtml += `<div>Account ID: ${details.account_id}</div>`;
+                            if (details.country) detailsHtml += `<div>Country: ${details.country}</div>`;
+                            if (details.default_currency) detailsHtml += `<div>Default Currency: ${details.default_currency.toUpperCase()}</div>`;
+                            if (details.charges_enabled !== undefined) {
+                                const statusText = details.charges_enabled ? 'Enabled' : 'Disabled';
+                                const testModeNote = details.is_test_mode && !details.raw_charges_enabled ? ' (Available in test environment)' : '';
+                                detailsHtml += `<div>Payment Functionality: ${statusText}${testModeNote}</div>`;
+                            }
+                            detailsHtml += '</div>';
+                            statusDiv.innerHTML += detailsHtml;
+                        }
+                    } else {
+                        statusDiv.innerHTML = `<span class="text-danger"><i class="bi bi-exclamation-triangle-fill"></i> ${data.message}</span>`;
+                    }
+                })
+                .catch(error => {
+                    console.error('Stripe connection test error:', error);
+                    statusDiv.innerHTML = `<span class="text-danger"><i class="bi bi-exclamation-triangle-fill"></i> ${error.message || 'An error occurred during connection test.'}</span>`;
+                })
+                .finally(() => {
+                    button.disabled = false;
+                });
+            });
+        }
+        
+        // Show warning when default provider is selected
+        const defaultProviderSelect = document.getElementById('default_payment_provider');
+        if (defaultProviderSelect) {
+            defaultProviderSelect.addEventListener('change', function() {
+                const selectedProvider = this.value;
+                const paypalStatus = {{ paypal_status|tojson }};
+                const stripeStatus = {{ stripe_status|tojson }};
+                
+                let warning = '';
+                if (selectedProvider === 'paypal' && !paypalStatus) {
+                    warning = 'PayPal is not configured. Please complete PayPal settings first.';
+                } else if (selectedProvider === 'stripe' && !stripeStatus) {
+                    warning = 'Stripe is not configured. Please complete Stripe settings first.';
+                }
+                
+                if (warning) {
+                    showNotification(warning, 'warning');
+                }
+            });
+        }
+        
+        // Settings form JavaScript processing
+        document.getElementById('stripe-settings-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+            
+            try {
+                const response = await fetch('/settings/save_stripe', {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': csrfToken || ''
+                    },
+                    body: formData,
+                    credentials: 'include'
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    if (result.success) {
+                        showNotification('Stripe settings saved', 'success');
+                    } else {
+                        showNotification(result.error || 'Failed to save Stripe settings', 'danger');
+                    }
+                } else {
+                    const errorData = await response.json();
+                    showNotification(errorData.error || 'Server error occurred', 'danger');
+                }
+            } catch (error) {
+                console.error('Stripe settings save error:', error);
+                showNotification('An error occurred while saving settings', 'danger');
+            }
+        });
+        
+        // Common settings form JavaScript processing
+        const commonSettingsForm = document.getElementById('common-settings-form');
+        if (commonSettingsForm) {
+            commonSettingsForm.addEventListener('submit', async function(e) {
+                e.preventDefault();
+                
+                const formData = new FormData(this);
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+                
+                try {
+                    const response = await fetch('/settings/save_common', {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRFToken': csrfToken || ''
+                        },
+                        body: formData,
+                        credentials: 'include'
+                    });
+                    
+                    if (response.ok) {
+                        const result = await response.json();
+                        if (result.success) {
+                            showNotification('Common settings saved', 'success');
+                        } else {
+                            showNotification(result.error || 'Failed to save common settings', 'danger');
+                        }
+                    } else {
+                        const errorData = await response.json();
+                        showNotification(errorData.error || 'Server error occurred', 'danger');
+                    }
+                } catch (error) {
+                    console.error('Common settings save error:', error);
+                    showNotification('An error occurred while saving settings', 'danger');
+                }
+            });
+        }
+        
+        // Advanced settings form JavaScript processing
+        document.getElementById('advanced-settings-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+            
+            try {
+                const response = await fetch('/settings/save_advanced', {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': csrfToken || ''
+                    },
+                    body: formData,
+                    credentials: 'include'
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    if (result.success) {
+                        showNotification('Advanced settings saved', 'success');
+                    } else {
+                        showNotification(result.error || 'Failed to save advanced settings', 'danger');
+                    }
+                } else {
+                    const errorData = await response.json();
+                    showNotification(errorData.error || 'Server error occurred', 'danger');
+                }
+            } catch (error) {
+                console.error('Advanced settings save error:', error);
+                showNotification('An error occurred while saving settings', 'danger');
+            }
+        });
+        
+        // PayPal settings export
+        const exportPayPalButton = document.getElementById('export_settings_button');
+        if (exportPayPalButton) {
+            exportPayPalButton.addEventListener('click', function() {
+                const config = {
+                    paypal_mode: document.getElementById('paypal_mode').value,
+                    client_id: document.getElementById('paypal_client_id').value,
+                    client_secret: document.getElementById('paypal_client_secret').value,
+                    default_currency: document.getElementById('default_currency')?.value || 'USD',
+                    export_timestamp: new Date().toISOString(),
+                    export_type: 'paypal_only'
+                };
+                
+                downloadConfig(config, 'paypal_settings.json');
+                showNotification('PayPal settings exported', 'success');
+            });
+        }
+        
+        // Stripe settings export
+        const exportStripeButton = document.getElementById('export_stripe_settings_button');
+        if (exportStripeButton) {
+            exportStripeButton.addEventListener('click', function() {
+                const config = {
+                    stripe_mode: document.getElementById('stripe_mode').value,
+                    stripe_publishable_key: document.getElementById('stripe_publishable_key').value,
+                    stripe_secret_key: document.getElementById('stripe_secret_key').value,
+                    default_payment_provider: document.getElementById('default_payment_provider')?.value || 'paypal',
+                    export_timestamp: new Date().toISOString(),
+                    export_type: 'stripe_only'
+                };
+                
+                downloadConfig(config, 'stripe_settings.json');
+                showNotification('Stripe settings exported', 'success');
+            });
+        }
+        
+        // PayPal settings import
+        const importPayPalButton = document.getElementById('import_settings_button');
+        if (importPayPalButton) {
+            importPayPalButton.addEventListener('click', function() {
+                document.getElementById('import_paypal_file').click();
+            });
+        }
+        
+        // Stripe settings import
+        const importStripeButton = document.getElementById('import_stripe_settings_button');
+        if (importStripeButton) {
+            importStripeButton.addEventListener('click', function() {
+                document.getElementById('import_stripe_file').click();
+            });
+        }
+        
+        // PayPal file selection handling
+        document.getElementById('import_paypal_file').addEventListener('change', function(e) {
+            handleConfigImport(e, 'paypal');
+        });
+        
+        // Stripe file selection handling
+        document.getElementById('import_stripe_file').addEventListener('change', function(e) {
+            handleConfigImport(e, 'stripe');
+        });
+        
+        // Settings file download function
+        function downloadConfig(config, filename) {
+            const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+        }
+        
+        // Settings import processing function
+        function handleConfigImport(event, type) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const config = JSON.parse(e.target.result);
+                    
+                    if (type === 'paypal') {
+                        if (config.client_id) document.getElementById('paypal_client_id').value = config.client_id;
+                        if (config.client_secret) document.getElementById('paypal_client_secret').value = config.client_secret;
+                        if (config.paypal_mode) document.getElementById('paypal_mode').value = config.paypal_mode;
+                        if (config.default_currency && document.getElementById('default_currency')) {
+                            document.getElementById('default_currency').value = config.default_currency;
+                        }
+                        showNotification('PayPal settings imported. Please click the save button to apply the settings.', 'success');
+                    } else if (type === 'stripe') {
+                        if (config.stripe_publishable_key) document.getElementById('stripe_publishable_key').value = config.stripe_publishable_key;
+                        if (config.stripe_secret_key) document.getElementById('stripe_secret_key').value = config.stripe_secret_key;
+                        if (config.stripe_mode) document.getElementById('stripe_mode').value = config.stripe_mode;
+                        if (config.default_payment_provider && document.getElementById('default_payment_provider')) {
+                            document.getElementById('default_payment_provider').value = config.default_payment_provider;
+                        }
+                        showNotification('Stripe settings imported. Please click the save button to apply the settings.', 'success');
+                    }
+                    
+                } catch (error) {
+                    console.error('Settings import error:', error);
+                    showNotification('Settings file format is incorrect.', 'danger');
+                }
+            };
+            reader.readAsText(file);
+            
+            // Reset file input
+            event.target.value = '';
+        }
+        
+        // Stripe comprehensive test
+        const stripeComprehensiveTestButton = document.getElementById('stripe_comprehensive_test_button');
+        if (stripeComprehensiveTestButton) {
+            stripeComprehensiveTestButton.addEventListener('click', function() {
+                const button = this;
+                const statusDiv = document.getElementById('stripe_connection_status');
+                
+                button.disabled = true;
+                button.innerHTML = '<i class="spinner-border spinner-border-sm"></i> Running test...';
+                statusDiv.innerHTML = '<span class="text-info"><i class="bi bi-hourglass-split"></i> Running Stripe comprehensive test...</span>';
+                
+                fetch('/api/stripe/test?format=json', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': document.querySelector('meta[name=csrf-token]').getAttribute('content')
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    button.disabled = false;
+                    button.innerHTML = '<i class="bi bi-gear-wide-connected"></i> Comprehensive Test';
+                    
+                    if (data.overall_success) {
+                        const summary = data.summary;
+                        statusDiv.innerHTML = `
+                            <div class="alert alert-success alert-sm">
+                                <i class="bi bi-check-circle-fill"></i> 
+                                Comprehensive test completed: ${summary.passed}/${summary.total} successful (${summary.success_rate})
+                            </div>
+                        `;
+                    } else {
+                        statusDiv.innerHTML = `
+                            <div class="alert alert-warning alert-sm">
+                                <i class="bi bi-exclamation-triangle-fill"></i> 
+                                Issues found in comprehensive test.
+                                <a href="/api/stripe/test" target="_blank" class="alert-link">View detailed report</a>
+                            </div>
+                        `;
+                    }
+                })
+                .catch(error => {
+                    button.disabled = false;
+                    button.innerHTML = '<i class="bi bi-gear-wide-connected"></i> Comprehensive Test';
+                    console.error('Stripe comprehensive test error:', error);
+                    statusDiv.innerHTML = `
+                        <span class="text-danger">
+                            <i class="bi bi-exclamation-triangle-fill"></i> 
+                            An error occurred during comprehensive test: ${error.message || 'Network error'}
+                        </span>
+                    `;
+                });
+            });
+        }
+        
+        // Validate all settings
+        const validateAllButton = document.getElementById('validate_all_settings');
+        if (validateAllButton) {
+            validateAllButton.addEventListener('click', function() {
+                const button = this;
+                button.disabled = true;
+                button.innerHTML = '<i class="spinner-border spinner-border-sm"></i> Validating...';
+                
+                // Collect current setting values
+                const allSettings = {
+                    // PayPal settings
+                    paypal_client_id: document.getElementById('paypal_client_id')?.value || '',
+                    paypal_client_secret: document.getElementById('paypal_client_secret')?.value || '',
+                    paypal_mode: document.getElementById('paypal_mode')?.value || '',
+                    
+                    // Stripe settings
+                    stripe_mode: document.getElementById('stripe_mode')?.value || '',
+                    stripe_secret_key_test: document.getElementById('stripe_secret_key')?.value || '',
+                    stripe_publishable_key_test: document.getElementById('stripe_publishable_key')?.value || '',
+                    
+                    // Common settings
+                    default_payment_provider: document.getElementById('default_payment_provider')?.value || '',
+                    default_currency: document.getElementById('default_currency')?.value || '',
+                    
+                    // Advanced settings
+                    encrypt_api_keys: document.getElementById('encrypt_api_keys')?.checked || false,
+                    payment_link_expire_days: document.getElementById('payment_link_expire_days')?.value || 30
+                };
+                
+                fetch('/api/config/validate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': document.querySelector('meta[name=csrf-token]').getAttribute('content')
+                    },
+                    body: JSON.stringify(allSettings)
+                })
+                .then(response => response.json())
+                .then(data => {
+                    button.disabled = false;
+                    button.innerHTML = '<i class="bi bi-check2-square"></i> Validate All Settings';
+                    
+                    let alertClass = data.valid ? 'alert-success' : 'alert-warning';
+                    let icon = data.valid ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill';
+                    let message = data.valid ? 'All settings are valid' : 'There are issues with the settings';
+                    
+                    let detailsHtml = '';
+                    if (data.errors && data.errors.length > 0) {
+                        detailsHtml += '<div class="mt-2"><strong>Errors:</strong><ul class="mb-0">';
+                        data.errors.forEach(error => {
+                            detailsHtml += `<li>${error}</li>`;
+                        });
+                        detailsHtml += '</ul></div>';
+                    }
+                    
+                    if (data.warnings && data.warnings.length > 0) {
+                        detailsHtml += '<div class="mt-2"><strong>Warnings:</strong><ul class="mb-0">';
+                        data.warnings.forEach(warning => {
+                            detailsHtml += `<li>${warning}</li>`;
+                        });
+                        detailsHtml += '</ul></div>';
+                    }
+                    
+                    // Temporarily display validation results
+                    const alertDiv = document.createElement('div');
+                    alertDiv.className = `alert ${alertClass} alert-dismissible fade show`;
+                    alertDiv.innerHTML = `
+                        <i class="bi ${icon}"></i> ${message}
+                        ${detailsHtml}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    `;
+                    
+                    // Insert before advanced settings form
+                    const form = document.getElementById('advanced-settings-form');
+                    form.parentNode.insertBefore(alertDiv, form);
+                    
+                    // Auto remove after 10 seconds
+                    setTimeout(() => {
+                        if (alertDiv.parentNode) {
+                            alertDiv.remove();
+                        }
+                    }, 10000);
+                })
+                .catch(error => {
+                    button.disabled = false;
+                    button.innerHTML = '<i class="bi bi-check2-square"></i> Validate All Settings';
+                    console.error('Settings validation error:', error);
+                    showNotification('An error occurred during settings validation', 'error');
+                });
+            });
+        }
+        
+        // Clear cache functionality
+        const clearCacheButton = document.getElementById('clear_cache_btn');
+        if (clearCacheButton) {
+            clearCacheButton.addEventListener('click', function() {
+                const button = this;
+                
+                if (confirm('Clear processing cache?\\n\\nNote: New payment provider settings will be reflected on the next PDF processing.')) {
+                    button.disabled = true;
+                    button.innerHTML = '<i class="spinner-border spinner-border-sm"></i> Clearing...';
+                    
+                    fetch('/api/clear_cache', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': document.querySelector('meta[name=csrf-token]').getAttribute('content')
+                        }
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        button.disabled = false;
+                        button.innerHTML = '<i class="bi bi-trash"></i> Clear Cache';
+                        
+                        if (data.success) {
+                            showNotification('Cache cleared successfully', 'success');
+                        } else {
+                            showNotification('Failed to clear cache: ' + data.error, 'error');
+                        }
+                    })
+                    .catch(error => {
+                        button.disabled = false;
+                        button.innerHTML = '<i class="bi bi-trash"></i> Clear Cache';
+                        console.error('Cache clear error:', error);
+                        showNotification('An error occurred while clearing cache', 'error');
+                    });
+                }
+            });
+        }
+        
+        // Reset to default settings
+        const resetAdvancedButton = document.getElementById('reset_advanced_settings');
+        if (resetAdvancedButton) {
+            resetAdvancedButton.addEventListener('click', function() {
+                if (confirm('Reset advanced settings to default values?\\n\\nNote: This operation cannot be undone.')) {
+                    // Set default values
+                    document.getElementById('payment_link_expire_days').value = 30;
+                    document.getElementById('payment_link_auto_tax').checked = false;
+                    const encryptApiKeys = document.getElementById('encrypt_api_keys');
+                    if (encryptApiKeys) encryptApiKeys.checked = true;
+                    const apiKeyRotationDays = document.getElementById('api_key_rotation_days');
+                    if (apiKeyRotationDays) apiKeyRotationDays.value = 90;
+                    const webhookEnableSignature = document.getElementById('webhook_enable_signature_verification');
+                    if (webhookEnableSignature) webhookEnableSignature.checked = true;
+                    const webhookTimeout = document.getElementById('webhook_timeout_seconds');
+                    if (webhookTimeout) webhookTimeout.value = 30;
+                    const webhookRetry = document.getElementById('webhook_retry_attempts');
+                    if (webhookRetry) webhookRetry.value = 3;
+                    
+                    // Set supported currencies to USD only
+                    const currencySelect = document.getElementById('supported_currencies');
+                    if (currencySelect) {
+                        for (let option of currencySelect.options) {
+                            option.selected = option.value === 'USD';
+                        }
+                    }
+                    
+                    showNotification('Advanced settings reset to default values', 'info');
+                }
+            });
+        }
+        
+        // Toggle user-specific PayPal password visibility
+        const showUserPayPalSecret = document.getElementById('show_user_paypal_secret');
+        if (showUserPayPalSecret) {
+            showUserPayPalSecret.addEventListener('change', function() {
+                var secretField = document.getElementById('user_paypal_client_secret');
+                secretField.type = this.checked ? 'text' : 'password';
+            });
+        }
+        
+        // Toggle user-specific Stripe Secret Key visibility (test)
+        const showUserStripeSecretTest = document.getElementById('show_user_stripe_secret_test');
+        if (showUserStripeSecretTest) {
+            showUserStripeSecretTest.addEventListener('change', function() {
+                var secretField = document.getElementById('user_stripe_secret_key_test');
+                secretField.type = this.checked ? 'text' : 'password';
+            });
+        }
+        
+        // Toggle user-specific Stripe Secret Key visibility (live)
+        const showUserStripeSecretLive = document.getElementById('show_user_stripe_secret_live');
+        if (showUserStripeSecretLive) {
+            showUserStripeSecretLive.addEventListener('change', function() {
+                var secretField = document.getElementById('user_stripe_secret_key_live');
+                secretField.type = this.checked ? 'text' : 'password';
+            });
+        }
+
+        // User-specific PayPal connection test
+        const testUserPayPalButton = document.getElementById('test_user_paypal_connection_button');
+        if (testUserPayPalButton) {
+            testUserPayPalButton.addEventListener('click', function() {
+                const button = this;
+                const statusDiv = document.getElementById('user_paypal_connection_status');
+                const clientId = document.getElementById('user_paypal_client_id').value;
+                const clientSecret = document.getElementById('user_paypal_client_secret').value;
+                const mode = document.getElementById('user_paypal_mode').value;
+                
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+
+                statusDiv.innerHTML = '<span class="text-muted"><i class="bi bi-arrow-repeat"></i> Testing...</span>';
+                button.disabled = true;
+
+                fetch('/settings/test_user_paypal_connection', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken || ''
+                    },
+                    body: JSON.stringify({
+                        client_id: clientId,
+                        client_secret: clientSecret,
+                        paypal_mode: mode
+                    })
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        return response.json().then(errData => {
+                            throw new Error(errData.message || `Server error: ${response.status}`);
+                        });
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success) {
+                        statusDiv.innerHTML = `<span class="text-success"><i class="bi bi-check-circle-fill"></i> ${data.message}</span>`;
+                        showNotification('User-specific PayPal API connection completed!', 'success');
+                    } else {
+                        statusDiv.innerHTML = `<span class="text-danger"><i class="bi bi-exclamation-triangle-fill"></i> ${data.message}</span>`;
+                    }
+                })
+                .catch(error => {
+                    console.error('User-specific PayPal connection test error:', error);
+                    statusDiv.innerHTML = `<span class="text-danger"><i class="bi bi-exclamation-triangle-fill"></i> ${error.message || 'An error occurred during connection test.'}</span>`;
+                })
+                .finally(() => {
+                    button.disabled = false;
+                });
+            });
+        }
+
+        // User-specific Stripe connection test
+        const testUserStripeButton = document.getElementById('test_user_stripe_connection_button');
+        if (testUserStripeButton) {
+            testUserStripeButton.addEventListener('click', function() {
+                const button = this;
+                const statusDiv = document.getElementById('user_stripe_connection_status');
+                const mode = document.getElementById('user_stripe_mode').value;
+                
+                // Get keys based on mode
+                let publishableKey, secretKey;
+                if (mode === 'test') {
+                    publishableKey = document.getElementById('user_stripe_publishable_key_test').value;
+                    secretKey = document.getElementById('user_stripe_secret_key_test').value;
+                } else {
+                    publishableKey = document.getElementById('user_stripe_publishable_key_live').value;
+                    secretKey = document.getElementById('user_stripe_secret_key_live').value;
+                }
+                
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+
+                statusDiv.innerHTML = '<span class="text-muted"><i class="bi bi-arrow-repeat"></i> Testing...</span>';
+                button.disabled = true;
+
+                fetch('/settings/test_user_stripe_connection', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken || ''
+                    },
+                    body: JSON.stringify({
+                        publishable_key: publishableKey,
+                        secret_key: secretKey,
+                        stripe_mode: mode
+                    })
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        return response.json().then(data => {
+                            throw new Error(data.error || `HTTP ${response.status}`);
+                        });
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success) {
+                        statusDiv.innerHTML = `<span class="text-success"><i class="bi bi-check-circle-fill"></i> ${data.message}</span>`;
+                        if (data.details) {
+                            const details = data.details;
+                            let detailsHtml = '<div class="mt-2 small text-muted">';
+                            if (details.account_id) detailsHtml += `<div>Account ID: ${details.account_id}</div>`;
+                            if (details.country) detailsHtml += `<div>Country: ${details.country}</div>`;
+                            if (details.default_currency) detailsHtml += `<div>Default Currency: ${details.default_currency.toUpperCase()}</div>`;
+                            if (details.charges_enabled !== undefined) {
+                                const statusText = details.charges_enabled ? 'Enabled' : 'Disabled';
+                                const testModeNote = details.is_test_mode && !details.raw_charges_enabled ? ' (Available in test environment)' : '';
+                                detailsHtml += `<div>Payment Functionality: ${statusText}${testModeNote}</div>`;
+                            }
+                            detailsHtml += '</div>';
+                            statusDiv.innerHTML += detailsHtml;
+                        }
+                        showNotification('User-specific Stripe API connection completed!', 'success');
+                    } else {
+                        statusDiv.innerHTML = `<span class="text-danger"><i class="bi bi-exclamation-triangle-fill"></i> ${data.message}</span>`;
+                    }
+                })
+                .catch(error => {
+                    console.error('User-specific Stripe connection test error:', error);
+                    statusDiv.innerHTML = `<span class="text-danger"><i class="bi bi-exclamation-triangle-fill"></i> ${error.message || 'An error occurred during connection test.'}</span>`;
+                })
+                .finally(() => {
+                    button.disabled = false;
+                });
+            });
+        }
+
+        // User-specific PayPal settings form submission
+        const userPayPalForm = document.getElementById('user-paypal-settings-form');
+        if (userPayPalForm) {
+            userPayPalForm.addEventListener('submit', async function(e) {
+                e.preventDefault();
+                
+                const formData = new FormData(this);
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+                
+                try {
+                    const response = await fetch('/settings/save_user_payment_provider', {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRFToken': csrfToken || ''
+                        },
+                        body: formData,
+                        credentials: 'include'
+                    });
+                    
+                    if (response.ok) {
+                        const result = await response.json();
+                        if (result.success) {
+                            showNotification('PayPal settings saved', 'success');
+                        } else {
+                            showNotification(result.error || 'Failed to save PayPal settings', 'danger');
+                        }
+                    } else {
+                        const errorData = await response.json();
+                        showNotification(errorData.error || 'Server error occurred', 'danger');
+                    }
+                } catch (error) {
+                    console.error('PayPal settings save error:', error);
+                    showNotification('An error occurred while saving settings', 'danger');
+                }
+            });
+        }
+
+        // User-specific Stripe settings form submission
+        const userStripeForm = document.getElementById('user-stripe-settings-form');
+        if (userStripeForm) {
+            userStripeForm.addEventListener('submit', async function(e) {
+                e.preventDefault();
+                
+                const formData = new FormData(this);
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+                
+                try {
+                    const response = await fetch('/settings/save_user_payment_provider', {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRFToken': csrfToken || ''
+                        },
+                        body: formData,
+                        credentials: 'include'
+                    });
+                    
+                    if (response.ok) {
+                        const result = await response.json();
+                        if (result.success) {
+                            showNotification('Stripe settings saved', 'success');
+                        } else {
+                            showNotification(result.error || 'Failed to save Stripe settings', 'danger');
+                        }
+                    } else {
+                        const errorData = await response.json();
+                        showNotification(errorData.error || 'Server error occurred', 'danger');
+                    }
+                } catch (error) {
+                    console.error('Stripe settings save error:', error);
+                    showNotification('An error occurred while saving settings', 'danger');
+                }
+            });
+        }
+
+        // Clear user-specific PayPal settings
+        const clearUserPayPalButton = document.getElementById('clear_user_paypal_settings');
+        if (clearUserPayPalButton) {
+            clearUserPayPalButton.addEventListener('click', function() {
+                if (confirm('Clear PayPal settings?\\n\\nAfter clearing, system-wide settings will be used.')) {
+                    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+                    
+                    fetch('/settings/clear_user_payment_provider', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': csrfToken || ''
+                        },
+                        body: JSON.stringify({
+                            provider_name: 'paypal'
+                        })
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            showNotification('PayPal settings cleared', 'success');
+                            // Clear form
+                            document.getElementById('user_paypal_client_id').value = '';
+                            document.getElementById('user_paypal_client_secret').value = '';
+                            document.getElementById('user_paypal_mode').value = 'sandbox';
+                        } else {
+                            showNotification(data.error || 'Failed to clear PayPal settings', 'danger');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('PayPal settings clear error:', error);
+                        showNotification('An error occurred while clearing settings', 'danger');
+                    });
+                }
+            });
+        }
+
+        // Clear user-specific Stripe settings
+        const clearUserStripeButton = document.getElementById('clear_user_stripe_settings');
+        if (clearUserStripeButton) {
+            clearUserStripeButton.addEventListener('click', function() {
+                if (confirm('Clear Stripe settings?\\n\\nAfter clearing, system-wide settings will be used.')) {
+                    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+                    
+                    fetch('/settings/clear_user_payment_provider', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': csrfToken || ''
+                        },
+                        body: JSON.stringify({
+                            provider_name: 'stripe'
+                        })
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            showNotification('Stripe settings cleared', 'success');
+                            // Clear form
+                            document.getElementById('user_stripe_publishable_key_test').value = '';
+                            document.getElementById('user_stripe_secret_key_test').value = '';
+                            document.getElementById('user_stripe_publishable_key_live').value = '';
+                            document.getElementById('user_stripe_secret_key_live').value = '';
+                            document.getElementById('user_stripe_mode').value = 'test';
+                        } else {
+                            showNotification(data.error || 'Failed to clear Stripe settings', 'danger');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Stripe settings clear error:', error);
+                        showNotification('An error occurred while clearing settings', 'danger');
+                    });
+                }
+            });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+# Google Cloud Build設定ファイル
+# 自動ビルドとデプロイを行う
+
+steps:
+  # 1. Dockerイメージをビルド
+  - name: 'gcr.io/cloud-builders/docker'
+    args: [
+      'build',
+      '-t', 'asia-northeast1-docker.pkg.dev/$PROJECT_ID/pdf-paypal-system/app:$BUILD_ID',
+      '-t', 'asia-northeast1-docker.pkg.dev/$PROJECT_ID/pdf-paypal-system/app:latest',
+      '.'
+    ]
+
+  # 2. Artifact Registryにプッシュ
+  - name: 'gcr.io/cloud-builders/docker'
+    args: [
+      'push',
+      'asia-northeast1-docker.pkg.dev/$PROJECT_ID/pdf-paypal-system/app:$BUILD_ID'
+    ]
+
+  # 3. Artifact Registryにlatestタグでプッシュ
+  - name: 'gcr.io/cloud-builders/docker'
+    args: [
+      'push',
+      'asia-northeast1-docker.pkg.dev/$PROJECT_ID/pdf-paypal-system/app:latest'
+    ]
+
+  # 4. Cloud Runにデプロイ
+  - name: 'gcr.io/cloud-builders/gcloud'
+    args: [
+      'run', 'deploy', 'pdf-paypal-system',
+      '--image', 'asia-northeast1-docker.pkg.dev/$PROJECT_ID/pdf-paypal-system/app:$BUILD_ID',
+      '--region', 'asia-northeast1',
+      '--platform', 'managed',
+      '--allow-unauthenticated',
+      '--port', '8080',
+      '--memory', '2Gi',
+      '--cpu', '2',
+      '--timeout', '300',
+      '--max-instances', '100',
+      '--concurrency', '1000',
+      '--set-env-vars', 'FLASK_DEBUG=false,FLASK_ENV=production,USE_TEMP_DIR=true,GOOGLE_CLOUD=true,GOOGLE_CLOUD_PROJECT=pdf-system-20250621,FIRESTORE_DATABASE_ID=pdf-paypal-system,SECRET_KEY=5b79ee7c922081eeee7b5b69d7e61014f4396ec953c258750028f95102ef83c4,ENABLE_CSRF_PROTECTION=true,ENABLE_SECURE_HEADERS=true,PAYPAL_MODE=${_PAYPAL_MODE},DEFAULT_CURRENCY=USD,SESSION_LIFETIME=30,PAYPAL_CLIENT_ID=${_PAYPAL_CLIENT_ID},PAYPAL_CLIENT_SECRET=${_PAYPAL_CLIENT_SECRET},PAYPAL_PROD_CLIENT_ID=${_PAYPAL_PROD_CLIENT_ID},PAYPAL_PROD_CLIENT_SECRET=${_PAYPAL_PROD_CLIENT_SECRET}'
+    ]
+
+# ビルドのタイムアウト設定
+timeout: '1800s'
+
+# ビルドオプション
+options:
+  # ビルドマシンのスペック
+  machineType: 'E2_HIGHCPU_8'
+  # ログ出力設定
+  logging: CLOUD_LOGGING_ONLY
+  # 並列ビルド
+  substitution_option: 'ALLOW_LOOSE'
+
+# 置換変数
+substitutions:
+  _SERVICE_NAME: 'pdf-paypal-system'
+  _REGION: 'asia-northeast1'
+  _PAYPAL_MODE: 'sandbox'  # デフォルトはsandbox
+  _PAYPAL_CLIENT_ID: 'AVwCdGsx5qN2_MmTxSwi9nCo62CYl-xeE5KQ6CSVtnSaEPI7doVA93jWkOhrfY1zxIH6cjFt76Kr76bX'    # Sandbox Client ID
+  _PAYPAL_CLIENT_SECRET: 'EGID49oXshdEimH39MiHu2HQQLjY6RFRt4XObT7aImsseLeku3RoI9fmWpaVHiDJ_kiSOqGVrTGz9uvD' # Sandbox Client Secret
+  _PAYPAL_PROD_CLIENT_ID: 'AQIBAtkSi6_uyxpinhAp8S-h2FILpj_857W4Q88NrpZKbGKrch2AkXjQ0aMDPDMhUfJPweI4zDqdLcm3'  # Production Client ID
+  _PAYPAL_PROD_CLIENT_SECRET: 'EFGJd8XpSN6lrXOUPrcBziUhYs7ltelLSiimUE7VFWFU8C5uWJl-k-UF6h3PUTVkDWquTHvrRfPJUJKF' # Production Client Secret

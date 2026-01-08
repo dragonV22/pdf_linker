@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF PayPal System - Correction Page</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <style>
+        body {
+            padding-top: 20px;
+            background-color: #f8f9fa;
+        }
+        .card {
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .correction-item {
+            border-left: 4px solid #0d6efd;
+            padding-left: 15px;
+            margin-bottom: 15px;
+        }
+        .correction-original {
+            background-color: #ffeeee;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+        }
+        .correction-corrected {
+            background-color: #eeffee;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        .highlight-change {
+            background-color: #ffff00;
+            padding: 0 3px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="mb-4">
+            <div class="d-flex justify-content-between align-items-center">
+                <h1 class="display-5">PDF PayPal System</h1>
+                <div>
+                    <a href="/" class="btn btn-outline-primary me-2">
+                        <i class="bi bi-house-door"></i> Home
+                    </a>
+                    <a href="/settings" class="btn btn-outline-secondary">
+                        <i class="bi bi-gear"></i> Settings
+                    </a>
+                </div>
+            </div>
+            <!-- Header buttons are not displayed -->
+        </header>
+
+        <div class="row">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">Interactive Correction</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle"></i> On this page, you can review and correct OCR extraction results. Corrections are saved as learning data and help improve future extraction accuracy.
+                        </div>
+
+                        <div id="current-correction" class="mb-4">
+                            <h5>Current Correction</h5>
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="filename" class="form-label">Filename</label>
+                                        <input type="text" class="form-control" id="filename" readonly>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="extraction-method" class="form-label">Extraction Method</label>
+                                        <input type="text" class="form-control" id="extraction-method" readonly>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="original-amount" class="form-label">Original Amount</label>
+                                        <input type="text" class="form-control" id="original-amount" readonly>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="corrected-amount" class="form-label">Corrected Amount</label>
+                                        <div class="input-group">
+                                            <input type="text" class="form-control" id="corrected-amount">
+                                            <button class="btn btn-outline-secondary" type="button" id="suggest-amount">
+                                                <i class="bi bi-magic"></i> Suggest
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="original-customer" class="form-label">Original Customer Name</label>
+                                        <input type="text" class="form-control" id="original-customer" readonly>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="corrected-customer" class="form-label">Corrected Customer Name</label>
+                                        <div class="input-group">
+                                            <input type="text" class="form-control" id="corrected-customer">
+                                            <button class="btn btn-outline-secondary" type="button" id="suggest-customer">
+                                                <i class="bi bi-magic"></i> Suggest
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="text-end">
+                                <button type="button" class="btn btn-primary" id="save-correction">
+                                    <i class="bi bi-save"></i> Save Correction
+                                </button>
+                            </div>
+                            
+                            <!-- Payment link display area -->
+                            <div id="payment-link-area" class="mt-3"></div>
+                        </div>
+
+                        <hr>
+
+                        <h5>Correction History</h5>
+                        <div id="correction-history" class="mt-3">
+                            <div class="text-center py-4">
+                                <div class="spinner-border text-primary" role="status">
+                                    <span class="visually-hidden">Loading...</span>
+                                </div>
+                                <p class="mt-2">Loading history...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Function to show notification
+        function showNotification(message, type = 'info') {
+            // Create notification container
+            const notificationContainer = document.createElement('div');
+            notificationContainer.className = `alert alert-${type} alert-dismissible fade show notification-toast`;
+            notificationContainer.setAttribute('role', 'alert');
+            notificationContainer.style.position = 'fixed';
+            notificationContainer.style.top = '20px';
+            notificationContainer.style.right = '20px';
+            notificationContainer.style.zIndex = '9999';
+            notificationContainer.style.minWidth = '300px';
+            notificationContainer.style.boxShadow = '0 4px 8px rgba(0,0,0,0.1)';
+            
+            // Set notification content
+            notificationContainer.innerHTML = `
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            `;
+            
+            // Add notification to page
+            document.body.appendChild(notificationContainer);
+            
+            // Automatically close notification after 5 seconds
+            setTimeout(() => {
+                notificationContainer.classList.remove('show');
+                setTimeout(() => {
+                    if (document.body.contains(notificationContainer)) {
+                        document.body.removeChild(notificationContainer);
+                    }
+                }, 300);
+            }, 5000);
+        }
+        document.addEventListener('DOMContentLoaded', function() {
+            // Load correction history
+            loadCorrectionHistory();
+
+            // Event listener for save correction button
+            document.getElementById('save-correction').addEventListener('click', saveCorrection);
+
+            // Event listeners for suggestion buttons
+            document.getElementById('suggest-amount').addEventListener('click', () => suggestCorrection('amount'));
+            document.getElementById('suggest-customer').addEventListener('click', () => suggestCorrection('customer'));
+
+            // Load initial data from URL parameters
+            const urlParams = new URLSearchParams(window.location.search);
+            
+            // Process data parameter
+            if (urlParams.has('data')) {
+                try {
+                    const rawData = urlParams.get('data');
+                    if (!rawData) {
+                        throw new Error('Data parameter is empty');
+                    }
+                    
+                    // Enhanced error handling
+                    let data;
+                    try {
+                        const decodedData = decodeURIComponent(rawData);
+                        data = JSON.parse(decodedData);
+                    } catch (parseError) {
+                        throw new Error('Failed to parse data: ' + parseError.message);
+                    }
+                    
+                    // Validate data
+                    if (!data || typeof data !== 'object') {
+                        throw new Error('Invalid data format');
+                    }
+                    
+                    loadInitialData(data);
+                } catch (e) {
+                    showNotification('Failed to load data: ' + e.message, 'danger');
+                    // Redirect to home page after showing error message
+                    setTimeout(() => {
+                        window.location.href = '/';
+                    }, 3000);
+                }
+            } else {
+                showNotification('Correction data not found. Returning to home page.', 'warning');
+                setTimeout(() => {
+                    window.location.href = '/';
+                }, 3000);
+            }
+        });
+
+        // Load initial data
+        function loadInitialData(data) {
+            document.getElementById('filename').value = data.filename || '';
+            document.getElementById('extraction-method').value = data.extraction_method || '';
+            document.getElementById('original-amount').value = data.amount || '';
+            document.getElementById('corrected-amount').value = data.amount || '';
+            document.getElementById('original-customer').value = data.customer || '';
+            document.getElementById('corrected-customer').value = data.customer || '';
+        }
+
+        // Load correction history
+        function loadCorrectionHistory() {
+            fetch('/api/correction/history')
+                .then(response => response.json())
+                .then(data => {
+                    displayCorrectionHistory(data.history);
+                })
+                .catch(error => {
+                    showNotification('An error occurred while loading correction history.', 'danger');
+                });
+        }
+
+        // Display correction history
+        function displayCorrectionHistory(history) {
+            const historyContainer = document.getElementById('correction-history');
+            
+            if (!history || history.length === 0) {
+                historyContainer.innerHTML = `
+                    <div class="alert alert-warning">
+                        <i class="bi bi-info-circle"></i> No correction history.
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '';
+            
+            // Display in reverse order (newest first)
+            history.reverse().forEach(item => {
+                const timestamp = new Date(item.timestamp).toLocaleString();
+                const original = item.original || {};
+                const corrected = item.corrected || {};
+                
+                html += `
+                    <div class="correction-item">
+                        <div class="d-flex justify-content-between">
+                            <h6>${item.filename || 'Unknown File'}</h6>
+                            <small class="text-muted">${timestamp}</small>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="correction-original">
+                                    <div><strong>Amount:</strong> ${original.amount || 'Unknown'}</div>
+                                    <div><strong>Customer Name:</strong> ${original.customer || 'Unknown'}</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="correction-corrected">
+                                    <div><strong>Amount:</strong> ${highlightChanges(original.amount, corrected.amount)}</div>
+                                    <div><strong>Customer Name:</strong> ${highlightChanges(original.customer, corrected.customer)}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            historyContainer.innerHTML = html;
+        }
+
+        // Highlight changed parts
+        function highlightChanges(original, corrected) {
+            if (!original || !corrected || original === corrected) {
+                return corrected || '';
+            }
+            return `<span class="highlight-change">${corrected}</span>`;
+        }
+
+        // Save correction
+        function saveCorrection() {
+            const originalAmount = document.getElementById('original-amount').value;
+            const correctedAmount = document.getElementById('corrected-amount').value;
+            const originalCustomer = document.getElementById('original-customer').value;
+            const correctedCustomer = document.getElementById('corrected-customer').value;
+            const filename = document.getElementById('filename').value;
+            const extractionMethod = document.getElementById('extraction-method').value;
+            
+            // Input validation
+            if (!originalAmount || !originalCustomer) {
+                showNotification('Original amount or customer name is not entered.', 'warning');
+                return;
+            }
+            
+            if (!correctedAmount || !correctedCustomer) {
+                showNotification('Corrected amount or customer name is not entered.', 'warning');
+                return;
+            }
+
+            const data = {
+                original_amount: originalAmount,
+                original_customer: originalCustomer,
+                corrected_amount: correctedAmount,
+                corrected_customer: correctedCustomer,
+                extraction_method: extractionMethod,
+                filename: filename
+            };
+            
+            // Show saving state
+            const saveButton = document.getElementById('save-correction');
+            const originalButtonText = saveButton.innerHTML;
+            saveButton.disabled = true;
+            saveButton.innerHTML = 'Saving...';
+
+            fetch('/api/save_correction', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(data)
+            })
+            .then(response => {
+                return response.json();
+            })
+            .then(result => {
+                if (result.success) {
+                    showNotification('Correction saved.', 'success');
+                    
+                    // Display payment link if returned
+                    if (result.payment_link) {
+                        const paymentLinkArea = document.getElementById('payment-link-area');
+                        if (paymentLinkArea) {
+                            paymentLinkArea.innerHTML = `
+                                <div class="alert alert-success mt-3">
+                                    <h5>New Payment Link Generated</h5>
+                                    <a href="${result.payment_link}" target="_blank" class="btn btn-primary">
+                                        <i class="bi bi-credit-card"></i> Pay with PayPal
+                                    </a>
+                                </div>
+                            `;
+                        }
+                    }
+                    
+                    loadCorrectionHistory();
+                } else {
+                    showNotification('Error: ' + (result.error || 'Failed to save correction.'), 'danger');
+                }
+            })
+            .catch(error => {
+                showNotification('Error: An error occurred while saving correction.', 'danger');
+            })
+            .finally(() => {
+                // Restore button
+                saveButton.disabled = false;
+                saveButton.innerHTML = originalButtonText;
+            });
+        }
+
+        // Get correction suggestions
+        function suggestCorrection(field) {
+            const originalValue = document.getElementById(`original-${field}`).value;
+            
+            if (!originalValue) {
+                showNotification('No original value.', 'warning');
+                return;
+            }
+
+            // Convert parameter name to format expected by server
+            const paramName = field === 'customer' ? 'customer' : 'amount';
+
+            fetch(`/api/get_suggestions?${paramName}=${encodeURIComponent(originalValue)}`, {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => {
+                return response.json();
+            })
+            .then(result => {
+                if (result.success && result.suggestions) {
+                    // Correctly get suggestions from server
+                    let suggestion = '';
+                    if (typeof result.suggestions === 'string') {
+                        suggestion = result.suggestions;
+                    } else if (result.suggestions[field]) {
+                        suggestion = result.suggestions[field];
+                    } else if (result.suggestions[paramName]) {
+                        suggestion = result.suggestions[paramName];
+                    }
+                    
+                    if (suggestion) {
+                        document.getElementById(`corrected-${field}`).value = suggestion;
+                    } else {
+                        showNotification('Invalid suggestion format.', 'warning');
+                    }
+                } else {
+                    showNotification('No suggestions found.', 'info');
+                }
+            })
+            .catch(error => {
+                showNotification('Failed to get suggestions: ' + error.message, 'danger');
+            });
+        }
+    </script>
+</body>
+</html>

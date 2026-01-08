@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Paid Membership Information{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-lg animate__animated animate__fadeIn">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="bi bi-star-fill me-2"></i>Paid Membership Plan</h4>
+                </div>
+                <div class="card-body p-4">
+                    <div class="text-center mb-4">
+                        <div class="display-1 text-primary mb-3">
+                            <i class="bi bi-award"></i>
+                        </div>
+                        <h2 class="mb-3">Access to Live Mode and External API Features</h2>
+                        <p class="lead text-muted">Paid members can access the settings page in live mode and use external APIs.</p>
+                    </div>
+
+                    <div class="alert alert-info">
+                        <div class="d-flex">
+                            <div class="me-3">
+                                <i class="bi bi-info-circle-fill fs-3"></i>
+                            </div>
+                            <div>
+                                <h5>Current Mode: {{ paypal_mode }}</h5>
+                                <p class="mb-0">
+                                    {% if paypal_mode == 'sandbox' %}
+                                    In Sandbox mode, all features can be used without restrictions.
+                                    {% else %}
+                                    In Live mode, only paid members can use certain features.
+                                    {% endif %}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row mt-4">
+                        <div class="col-md-6">
+                            <div class="card h-100 border-0 shadow-sm">
+                                <div class="card-body">
+                                    <h5 class="card-title"><i class="bi bi-box-seam me-2 text-success"></i>Free Plan</h5>
+                                    <ul class="list-unstyled mt-3">
+                                        <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>All features in Sandbox mode</li>
+                                        <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Basic PDF processing</li>
+                                        <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>PayPal Sandbox payment links</li>
+                                        <li class="mb-2"><i class="bi bi-x-circle-fill text-danger me-2"></i>Settings access in Live mode</li>
+                                        <li class="mb-2"><i class="bi bi-x-circle-fill text-danger me-2"></i>External APIs (Google, Azul)</li>
+                                    </ul>
+                                </div>
+                                <div class="card-footer bg-transparent border-0 text-center">
+                                    <span class="badge bg-success p-2 px-3">Current Plan</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card h-100 border-primary shadow">
+                                <div class="card-body">
+                                    <h5 class="card-title"><i class="bi bi-gem me-2 text-primary"></i>Paid Membership Plan</h5>
+                                    <ul class="list-unstyled mt-3">
+                                        <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>All features in Sandbox mode</li>
+                                        <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>All features in Live mode</li>
+                                        <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>External APIs (Google, Azul)</li>
+                                        <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>PayPal Live payment links</li>
+                                        <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Priority support</li>
+                                    </ul>
+                                </div>
+                                <div class="card-footer bg-transparent border-0 text-center">
+                                    <a href="{{ url_for('contact_admin') }}" class="btn btn-primary btn-lg px-4">
+                                        <i class="bi bi-envelope me-2"></i>Contact Administrator
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-warning mt-4">
+                        <div class="d-flex">
+                            <div class="me-3">
+                                <i class="bi bi-exclamation-triangle-fill fs-3"></i>
+                            </div>
+                            <div>
+                                <h5>About Paid Membership Registration</h5>
+                                <p class="mb-0">Currently, paid membership registration is done through manual setup by the administrator. Please contact the administrator for details.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer bg-light text-center py-3">
+                    <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left me-2"></i>Return to Home
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

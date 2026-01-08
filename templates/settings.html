@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Settings - PDF AI Processing & Payment Link Generation</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.3/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js"></script>
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .settings-card {
+            border: none;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+        }
+        .card-header {
+            background: linear-gradient(135deg, #007bff, #0056b3);
+            color: white;
+            border-bottom: none;
+        }
+        .status-badge {
+            font-size: 0.75rem;
+        }
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+        .tooltip-icon {
+            color: #6c757d;
+            cursor: help;
+        }
+        .notification-container {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1200;
+            width: 90%;
+            max-width: 360px;
+            pointer-events: none;
+        }
+        .notification-container .alert {
+            pointer-events: auto;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-light bg-light">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="bi bi-file-earmark-pdf text-danger"></i> PDF AI Processing & Payment Link Generation
+            </a>
+            <div class="collapse navbar-collapse">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/"><i class="bi bi-house"></i> Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active" href="/settings"><i class="bi bi-gear"></i> Settings</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Notification display container -->
+    <div id="notification-container" class="notification-container"></div>
+
+    <div class="container py-5">
+        <h2 class="mb-4"><i class="bi bi-gear"></i> System Settings</h2>
+        
+        {% if message %}
+        <div class="alert alert-{{ message_type }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        {% endif %}
+        
+        <!-- PayPal Settings -->
+        <div class="row">
+            <div class="col-lg-8">
+                <div class="card settings-card">
+                    <div class="card-header">
+                        <h5 class="mb-0">
+                            <i class="bi bi-paypal text-white"></i> PayPal Settings
+                            {% if paypal_status %}
+                            <span class="badge bg-success status-badge float-end">Connected</span>
+                            {% else %}
+                            <span class="badge bg-warning status-badge float-end">Not Connected</span>
+                            {% endif %}
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <form action="/settings/save_paypal" method="post" id="paypal-settings-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            
+                            <div class="form-group">
+                                <label for="paypal_mode">
+                                    Environment Mode
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Sandbox: Test environment, Live: Actual payments will be processed"></i>
+                                </label>
+                                <select class="form-select" id="paypal_mode" name="paypal_mode">
+                                    <option value="sandbox" {% if config.paypal_mode == 'sandbox' or not config.paypal_mode %}selected{% endif %}>Sandbox</option>
+                                    <option value="live" {% if config.paypal_mode == 'live' %}selected{% endif %}>Live</option>
+                                </select>
+                            </div>
+                            
+                            <!-- Sandbox Keys -->
+                            <div class="form-group">
+                                <label for="paypal_client_id_sandbox">
+                                    PayPal Client ID (Sandbox)
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Sandbox Client ID obtained from PayPal Developer Portal"></i>
+                                </label>
+                                <input type="text" class="form-control" id="paypal_client_id_sandbox" name="client_id_sandbox" 
+                                       value="{{ config.client_id if config.paypal_mode == 'sandbox' else config.client_id_sandbox }}" 
+                                       placeholder="Enter Sandbox Client ID">
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="paypal_client_secret_sandbox">
+                                    PayPal Client Secret (Sandbox)
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Sandbox Client Secret obtained from PayPal Developer Portal"></i>
+                                </label>
+                                <div class="input-group">
+                                    <input type="password" class="form-control" id="paypal_client_secret_sandbox" name="client_secret_sandbox" 
+                                           value="{{ config.client_secret if config.paypal_mode == 'sandbox' else config.client_secret_sandbox }}" 
+                                           placeholder="Enter Sandbox Client Secret">
+                                    <button class="btn btn-outline-secondary" type="button" id="togglePaypalSecretSandbox">
+                                        <i class="bi bi-eye" id="eyeIconPaypalSecretSandbox"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Live Keys -->
+                            <div class="form-group">
+                                <label for="paypal_client_id_live">
+                                    PayPal Client ID (Live)
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Live Client ID obtained from PayPal Developer Portal"></i>
+                                </label>
+                                <input type="text" class="form-control" id="paypal_client_id_live" name="client_id_live" 
+                                       value="{{ config.client_id if config.paypal_mode == 'live' else config.client_id_live }}" 
+                                       placeholder="Enter Live Client ID">
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="paypal_client_secret_live">
+                                    PayPal Client Secret (Live)
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Live Client Secret obtained from PayPal Developer Portal"></i>
+                                </label>
+                                <div class="input-group">
+                                    <input type="password" class="form-control" id="paypal_client_secret_live" name="client_secret_live" 
+                                           value="{{ config.client_secret if config.paypal_mode == 'live' else config.client_secret_live }}" 
+                                           placeholder="Enter Live Client Secret">
+                                    <button class="btn btn-outline-secondary" type="button" id="togglePaypalSecretLive">
+                                        <i class="bi bi-eye" id="eyeIconPaypalSecretLive"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <button type="button" class="btn btn-info btn-sm me-2" id="test_paypal_connection">
+                                    <i class="bi bi-shield-check"></i> Test PayPal Connection
+                                </button>
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                    <i class="bi bi-check-circle"></i> Save PayPal Settings
+                                </button>
+                                <div id="paypal_connection_status" class="mt-2" style="min-height: 20px;"></div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stripe Settings -->
+        <div class="row">
+            <div class="col-lg-8">
+                <div class="card settings-card">
+                    <div class="card-header bg-info text-white">
+                        <h5 class="mb-0">
+                            <i class="bi bi-credit-card-2-front text-white"></i> Stripe Settings
+                            {% if stripe_status %}
+                            <span class="badge bg-success status-badge float-end">Connected</span>
+                            {% else %}
+                            <span class="badge bg-warning status-badge float-end">Not Connected</span>
+                            {% endif %}
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <form action="/settings/save_stripe" method="post" id="stripe-settings-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            
+                            <div class="form-group">
+                                <label for="stripe_mode">
+                                    Environment Mode
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="test: Test environment, live: Production environment"></i>
+                                </label>
+                                <select class="form-select" id="stripe_mode" name="stripe_mode">
+                                    <option value="test" {% if config.stripe_mode == 'test' or not config.stripe_mode %}selected{% endif %}>Test</option>
+                                    <option value="live" {% if config.stripe_mode == 'live' %}selected{% endif %}>Live</option>
+                                </select>
+                            </div>
+                            
+                            <!-- Test Environment Keys -->
+                            <div class="form-group">
+                                <label for="stripe_publishable_key_test">
+                                    Stripe Publishable Key (Test)
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Test Publishable Key obtained from Stripe Dashboard"></i>
+                                </label>
+                                <input type="text" class="form-control" id="stripe_publishable_key_test" name="stripe_publishable_key_test"
+                                       value="{{ config.stripe_publishable_key_test }}" 
+                                       placeholder="pk_test_...">
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="stripe_secret_key_test">
+                                    Stripe Secret Key (Test)
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Test Secret Key obtained from Stripe Dashboard"></i>
+                                </label>
+                                <div class="input-group">
+                                    <input type="password" class="form-control" id="stripe_secret_key_test" name="stripe_secret_key_test"
+                                           value="{{ config.stripe_secret_key_test }}" 
+                                           placeholder="sk_test_...">
+                                    <button class="btn btn-outline-secondary" type="button" id="toggleStripeSecretTest">
+                                        <i class="bi bi-eye" id="eyeIconStripeSecretTest"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Live Environment Keys -->
+                            <div class="form-group">
+                                <label for="stripe_publishable_key_live">
+                                    Stripe Publishable Key (Live)
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Live Publishable Key obtained from Stripe Dashboard"></i>
+                                </label>
+                                <input type="text" class="form-control" id="stripe_publishable_key_live" name="stripe_publishable_key_live"
+                                       value="{{ config.stripe_publishable_key_live }}" 
+                                       placeholder="pk_live_...">
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="stripe_secret_key_live">
+                                    Stripe Secret Key (Live)
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Live Secret Key obtained from Stripe Dashboard"></i>
+                                </label>
+                                <div class="input-group">
+                                    <input type="password" class="form-control" id="stripe_secret_key_live" name="stripe_secret_key_live"
+                                           value="{{ config.stripe_secret_key_live }}" 
+                                           placeholder="sk_live_...">
+                                    <button class="btn btn-outline-secondary" type="button" id="toggleStripeSecretLive">
+                                        <i class="bi bi-eye" id="eyeIconStripeSecretLive"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+
+                            <div class="form-group">
+                                <button type="button" class="btn btn-info btn-sm me-2" id="test_stripe_connection">
+                                    <i class="bi bi-shield-check"></i> Test Stripe Connection
+                                </button>
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                    <i class="bi bi-check-circle"></i> Save Stripe Settings
+                                </button>
+                                <div id="stripe_connection_status" class="mt-2" style="min-height: 20px;"></div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Google Vision API Settings -->
+        <div class="row">
+            <div class="col-lg-8">
+                <div class="card settings-card">
+                    <div class="card-header bg-danger text-white">
+                        <h5 class="mb-0">
+                            <i class="bi bi-eye text-white"></i> Google Vision API Settings (AI OCR)
+                            {% if vision_api_status %}
+                            <span class="badge bg-success status-badge float-end">Connected</span>
+                            {% else %}
+                            <span class="badge bg-warning status-badge float-end">Not Connected</span>
+                            {% endif %}
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-muted mb-3">
+                            <i class="bi bi-info-circle"></i> Enables AI OCR fallback for PDFs that cannot be processed with standard OCR.
+                        </p>
+                        <form id="vision-api-settings-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                            <div class="form-group">
+                                <label for="google_vision_api_key">
+                                    Google Vision API Key
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip"
+                                       title="API key obtained by enabling Vision API in Google Cloud Console"></i>
+                                </label>
+                                <div class="input-group">
+                                    <input type="password" class="form-control" id="google_vision_api_key" name="google_vision_api_key"
+                                           value="{{ config.google_vision_api_key or '' }}"
+                                           placeholder="AIzaSy...">
+                                    <button class="btn btn-outline-secondary" type="button" id="toggleVisionApiKey">
+                                        <i class="bi bi-eye" id="eyeIconVisionApiKey"></i>
+                                    </button>
+                                </div>
+                                <small class="form-text text-muted">
+                                    If customer name or amount cannot be extracted with standard OCR, AI OCR will be automatically suggested
+                                </small>
+                            </div>
+
+                            <div class="form-group">
+                                <button type="button" class="btn btn-info btn-sm me-2" id="test_vision_api_connection">
+                                    <i class="bi bi-shield-check"></i> Test Vision API Connection
+                                </button>
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                    <i class="bi bi-check-circle"></i> Save Vision API Settings
+                                </button>
+                                <div id="vision_api_connection_status" class="mt-2" style="min-height: 20px;"></div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Receipt Settings -->
+        <div class="row">
+            <div class="col-lg-8">
+                <div class="card settings-card">
+                    <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-receipt me-2"></i>
+                            <h5 class="mb-0">Receipt Settings</h5>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <form action="/settings/save_receipt" method="post" id="receipt-settings-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            
+                            <h6 class="text-muted mb-3">
+                                <i class="bi bi-building"></i> Issuer Information
+                            </h6>
+                            
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="issuer_company_name">
+                                            Company Name / Trade Name
+                                            <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                               title="Company name or trade name of the receipt issuer"></i>
+                                        </label>
+                                        <input type="text" class="form-control" id="issuer_company_name" name="issuer_company_name" 
+                                               value="{{ config.issuer_company_name or '' }}" placeholder="Example: Sample Corporation">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="issuer_name">
+                                            Representative Name
+                                            <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                               title="Representative name to be shown on the receipt"></i>
+                                        </label>
+                                        <input type="text" class="form-control" id="issuer_name" name="issuer_name" 
+                                               value="{{ config.issuer_name or '' }}" placeholder="Example: John Doe">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label for="issuer_address">
+                                            Address
+                                            <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                               title="Issuer address to be shown on the receipt"></i>
+                                        </label>
+                                        <input type="text" class="form-control" id="issuer_address" name="issuer_address" 
+                                               value="{{ config.issuer_address or '' }}" placeholder="Example: 123-4567 Tokyo, Shibuya 1-2-3">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="issuer_phone">
+                                            Phone Number
+                                            <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                               title="Contact phone number to be shown on the receipt"></i>
+                                        </label>
+                                        <input type="tel" class="form-control" id="issuer_phone" name="issuer_phone" 
+                                               value="{{ config.issuer_phone or '' }}" placeholder="Example: 03-1234-5678">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="issuer_email">
+                                            Email Address
+                                            <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                               title="Contact email address to be shown on the receipt"></i>
+                                        </label>
+                                        <input type="email" class="form-control" id="issuer_email" name="issuer_email" 
+                                               value="{{ config.issuer_email or '' }}" placeholder="Example: info@example.com">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <hr class="my-4">
+                            
+                            <h6 class="text-muted mb-3">
+                                <i class="bi bi-tag"></i> Service Settings
+                            </h6>
+                            
+                            <div class="form-group">
+                                <label for="default_service_name">
+                                    Default Service Name
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Default service name to be shown in the receipt item field"></i>
+                                </label>
+                                <input type="text" class="form-control" id="default_service_name" name="default_service_name" 
+                                       value="{{ config.default_service_name or '' }}" placeholder="Example: Consulting Service">
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="service_description_template">
+                                    Service Description Template
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Template for description text to be shown in the receipt details field"></i>
+                                </label>
+                                <textarea class="form-control" id="service_description_template" name="service_description_template" 
+                                          rows="3" placeholder="Example: Provision of {service_name} ({date})"
+                                >{{ config.service_description_template or '' }}</textarea>
+                                <small class="form-text text-muted">
+                                    Available variables: {service_name}, {customer_name}, {date}, {amount}
+                                </small>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="receipt_thank_you_message">
+                                    Thank You Message
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Thank you message to be displayed at the bottom right of the receipt"></i>
+                                </label>
+                                <input type="text" class="form-control" id="receipt_thank_you_message" name="receipt_thank_you_message" 
+                                       value="{{ config.receipt_thank_you_message or 'Thank you very much.' }}" 
+                                       placeholder="Example: Thank you very much.">
+                                <small class="form-text text-muted">
+                                    You can set the message to be displayed at the bottom right of the receipt
+                                </small>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="customer_name_template">
+                                    Customer Name Display Template
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Template for customer name to be shown on the receipt. {{name}} will be replaced with the actual customer name"></i>
+                                </label>
+                                <input type="text" class="form-control" id="customer_name_template" name="customer_name_template" 
+                                       value="{{ config.customer_name_template or '{{name}} 様' }}" 
+                                       placeholder="Example: {{name}} 様 or {{name}}殿">
+                                <small class="form-text text-muted">
+                                    <strong>Available variables:</strong><br>
+                                    • <code>{{name}}</code> - Payer name or customer name extracted from PDF<br>
+                                    • <code>{{email}}</code> - Payer email address (for Stripe payments)<br>
+                                    Examples: "{{name}} 様", "{{name}}殿", "{{name}}"
+                                </small>
+                            </div>
+                            
+                            <hr class="my-4">
+                            
+                            <h6 class="text-muted mb-3">
+                                <i class="bi bi-gear"></i> Auto Extraction Settings
+                            </h6>
+                            
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="auto_extract_customer_name" name="auto_extract_customer_name" 
+                                       {% if config.auto_extract_customer_name %}checked{% endif %}>
+                                <label class="form-check-label" for="auto_extract_customer_name">
+                                    Auto-extract customer name from PDF
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Automatically extracts customer name from PDF when generating payment links and reflects it in the receipt"></i>
+                                </label>
+                            </div>
+                            
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="auto_generate_receipt" name="auto_generate_receipt" 
+                                       {% if config.auto_generate_receipt %}checked{% endif %}>
+                                <label class="form-check-label" for="auto_generate_receipt">
+                                    Auto-generate receipt on payment completion
+                                    <i class="bi bi-info-circle tooltip-icon" data-bs-toggle="tooltip" 
+                                       title="Automatically generates a receipt when payment is completed"></i>
+                                </label>
+                            </div>
+                            
+                            <div class="d-flex gap-2 mt-4">
+                                <button type="submit" class="btn btn-success btn-sm">
+                                    <i class="bi bi-check-circle"></i> Save Receipt Settings
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Notification display function
+        function showNotification(message, type = 'info') {
+            const alertClass = type === 'error' ? 'alert-danger' : `alert-${type}`;
+            const alertHtml = `
+                <div class="alert ${alertClass} alert-dismissible fade show" role="alert">
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            `;
+            const notificationContainer = document.getElementById('notification-container');
+            notificationContainer.innerHTML = alertHtml; // Replace existing notification
+
+            // Automatically hide after 3 seconds
+            setTimeout(() => {
+                const alert = notificationContainer.querySelector('.alert');
+                if (alert) {
+                    alert.classList.remove('show');
+                    setTimeout(() => {
+                        notificationContainer.innerHTML = '';
+                    }, 150);
+                }
+            }, 3000);
+        }
+
+        // PayPal settings save
+        document.getElementById('paypal-settings-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const formData = new FormData(this);
+            
+            try {
+                const response = await fetch('/settings/save_paypal', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    if (result.success) {
+                        showNotification('PayPal settings saved', 'success');
+                        // Settings saved, but connection test is needed separately, so badge is not updated
+                        testPayPalConnection(); // Automatically run connection test after saving settings
+                    } else {
+                        showNotification(result.error || 'Failed to save PayPal settings', 'danger');
+                    }
+                } else {
+                    showNotification('Server error occurred', 'danger');
+                }
+            } catch (error) {
+                console.error('PayPal settings save error:', error);
+                showNotification('An error occurred while saving settings', 'danger');
+            }
+        });
+
+        // PayPal connection test function
+        async function testPayPalConnection() {
+            const statusDiv = document.getElementById('paypal_connection_status');
+            statusDiv.innerHTML = '<small class="text-info"><i class="bi bi-hourglass-split"></i> Testing connection...</small>';
+
+            // Get PayPal settings from form
+            const paypalMode = document.getElementById('paypal_mode').value;
+
+            // Get correct keys based on mode
+            let clientId, clientSecret;
+            if (paypalMode === 'sandbox') {
+                clientId = document.getElementById('paypal_client_id_sandbox').value;
+                clientSecret = document.getElementById('paypal_client_secret_sandbox').value;
+            } else {
+                clientId = document.getElementById('paypal_client_id_live').value;
+                clientSecret = document.getElementById('paypal_client_secret_live').value;
+            }
+
+            try {
+                const response = await fetch('/settings/test_paypal_connection', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                    },
+                    body: JSON.stringify({
+                        paypal_mode: paypalMode,
+                        paypal_client_id: clientId,
+                        paypal_client_secret: clientSecret
+                    })
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    statusDiv.innerHTML = '<small class="text-success"><i class="bi bi-check-circle"></i> PayPal connection successful</small>';
+                    // Update PayPal status badge in header
+                    updatePayPalStatusBadge('success');
+                    showNotification('PayPal connection test succeeded', 'success');
+                } else {
+                    statusDiv.innerHTML = `<small class="text-danger"><i class="bi bi-x-circle"></i> Connection failed: ${result.error}</small>`;
+                    // Update PayPal status badge in header
+                    updatePayPalStatusBadge('error');
+                }
+            } catch (error) {
+                statusDiv.innerHTML = '<small class="text-danger"><i class="bi bi-x-circle"></i> Connection test error</small>';
+            }
+        }
+
+        // PayPal connection test button event listener
+        document.getElementById('test_paypal_connection').addEventListener('click', testPayPalConnection);
+
+        // Stripe connection test function
+        async function testStripeConnection() {
+            const statusDiv = document.getElementById('stripe_connection_status');
+            statusDiv.innerHTML = '<small class="text-info"><i class="bi bi-hourglass-split"></i> Testing connection...</small>';
+
+            // Get API keys from form
+            const stripeMode = document.getElementById('stripe_mode').value;
+            const testSecretKey = document.getElementById('stripe_secret_key_test').value;
+            const liveSecretKey = document.getElementById('stripe_secret_key_live').value;
+            const testPublishableKey = document.getElementById('stripe_publishable_key_test').value;
+            const livePublishableKey = document.getElementById('stripe_publishable_key_live').value;
+
+            try {
+                const response = await fetch('/settings/test_stripe_connection', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                    },
+                    body: JSON.stringify({
+                        stripe_mode: stripeMode,
+                        stripe_secret_key_test: testSecretKey,
+                        stripe_secret_key_live: liveSecretKey,
+                        stripe_publishable_key_test: testPublishableKey,
+                        stripe_publishable_key_live: livePublishableKey
+                    })
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    statusDiv.innerHTML = '<small class="text-success"><i class="bi bi-check-circle"></i> Stripe connection successful</small>';
+                    // Update Stripe status badge in header
+                    updateStripeStatusBadge('success');
+                    showNotification('Stripe connection test succeeded', 'success');
+                } else {
+                    const errorMessage = result.error || result.message || 'Unknown error';
+                    statusDiv.innerHTML = `<small class="text-danger"><i class="bi bi-x-circle"></i> Connection failed: ${errorMessage}</small>`;
+                    // Update Stripe status badge in header
+                    updateStripeStatusBadge('error');
+                }
+            } catch (error) {
+                statusDiv.innerHTML = '<small class="text-danger"><i class="bi bi-x-circle"></i> Connection test error</small>';
+            }
+        }
+
+        // Stripe connection test button event listener
+        document.getElementById('test_stripe_connection').addEventListener('click', testStripeConnection);
+
+        // Stripe status badge update function
+        function updateStripeStatusBadge(status) {
+            // Identify Stripe card header
+            const stripeCard = Array.from(document.querySelectorAll('.card')).find(card =>
+                card.querySelector('h5') && card.querySelector('h5').textContent.includes('Stripe')
+            );
+
+            if (stripeCard) {
+                const badge = stripeCard.querySelector('.card-header .badge');
+                if (badge) {
+                    if (status === 'success') {
+                        badge.className = 'badge bg-success status-badge float-end';
+                        badge.textContent = 'Connected';
+                        console.log('Updated Stripe status badge to "Connected"');
+                    } else {
+                        badge.className = 'badge bg-warning status-badge float-end';
+                        badge.textContent = 'Not Connected';
+                        console.log('Updated Stripe status badge to "Not Connected"');
+                    }
+                } else {
+                    console.warn('Stripe card badge not found');
+                }
+            } else {
+                console.warn('Stripe card not found');
+            }
+        }
+
+        // PayPal status badge update function (removed - redefined below)
+
+        // Update display when PayPal mode changes
+        document.getElementById('paypal_mode').addEventListener('change', function() {
+            const mode = this.value;
+            document.getElementById('paypal_mode_display').textContent = mode;
+            document.getElementById('paypal_mode_display2').textContent = mode;
+        });
+
+        // Update display when Stripe mode changes
+        document.getElementById('stripe_mode').addEventListener('change', function() {
+            const mode = this.value;
+            // Add Stripe display updates as needed
+        });
+
+        // Stripe settings save form processing
+        document.getElementById('stripe-settings-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            
+            try {
+                const response = await fetch('/settings/save_stripe', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification('Stripe settings saved', 'success');
+                    // On successful save, keep field values as is (don't reload)
+                    console.log('Stripe settings save successful - keeping field values');
+
+                    // Settings saved, but connection test is needed separately, so badge is not updated
+                    // Prompt user to run connection test
+                    testStripeConnection(); // Automatically run connection test after saving settings
+                } else {
+                    showNotification(result.error || 'Failed to save Stripe settings', 'danger');
+                }
+            } catch (error) {
+                console.error('Stripe settings save error:', error);
+                showNotification('An error occurred while saving settings', 'danger');
+            }
+        });
+
+        // Receipt settings save form processing
+        document.getElementById('receipt-settings-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const formData = new FormData(this);
+
+            try {
+                const response = await fetch('/settings/save_receipt', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showNotification('Receipt settings saved', 'success');
+                } else {
+                    showNotification(result.error || 'Failed to save receipt settings', 'danger');
+                }
+            } catch (error) {
+                console.error('Receipt settings save error:', error);
+                showNotification('An error occurred while saving settings', 'danger');
+            }
+        });
+
+        // Vision API settings save form processing
+        document.getElementById('vision-api-settings-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const formData = new FormData(this);
+
+            try {
+                const response = await fetch('/settings/save_vision_api', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showNotification('Vision API settings saved', 'success');
+
+                    // Automatically run connection test after saving
+                    const apiKey = document.getElementById('google_vision_api_key').value;
+                    if (apiKey && apiKey.trim() !== '') {
+                        try {
+                            const testResponse = await fetch('/settings/test_vision_api_connection', {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                                },
+                                body: JSON.stringify({ google_vision_api_key: apiKey })
+                            });
+
+                            const testResult = await testResponse.json();
+                            if (testResult.success) {
+                                updateVisionApiStatusBadge('success');
+                            } else {
+                                updateVisionApiStatusBadge('error');
+                            }
+                        } catch (error) {
+                            console.error('Auto connection test error:', error);
+                            updateVisionApiStatusBadge('warning');
+                        }
+                    } else {
+                        updateVisionApiStatusBadge('warning');
+                    }
+                } else {
+                    showNotification(result.error || 'Failed to save Vision API settings', 'danger');
+                }
+            } catch (error) {
+                console.error('Vision API settings save error:', error);
+                showNotification('An error occurred while saving settings', 'danger');
+            }
+        });
+
+        // Vision API connection test
+        document.getElementById('test_vision_api_connection').addEventListener('click', async function() {
+            const statusDiv = document.getElementById('vision_api_connection_status');
+            statusDiv.innerHTML = '<small class="text-info"><i class="bi bi-hourglass-split"></i> Testing connection...</small>';
+
+            const apiKey = document.getElementById('google_vision_api_key').value;
+
+            try {
+                const response = await fetch('/settings/test_vision_api_connection', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                    },
+                    body: JSON.stringify({
+                        google_vision_api_key: apiKey
+                    })
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    statusDiv.innerHTML = '<small class="text-success"><i class="bi bi-check-circle"></i> Vision API connection successful</small>';
+                    updateVisionApiStatusBadge('success');
+                    showNotification('Vision API connection test succeeded', 'success');
+                } else {
+                    statusDiv.innerHTML = `<small class="text-danger"><i class="bi bi-x-circle"></i> Connection failed: ${result.error}</small>`;
+                    updateVisionApiStatusBadge('error');
+                }
+            } catch (error) {
+                statusDiv.innerHTML = '<small class="text-danger"><i class="bi bi-x-circle"></i> Connection test error</small>';
+            }
+        });
+
+        // Vision API status badge update function
+        function updateVisionApiStatusBadge(status) {
+            const visionApiCard = Array.from(document.querySelectorAll('.card')).find(card =>
+                card.querySelector('h5') && card.querySelector('h5').textContent.includes('Google Vision API')
+            );
+
+            if (visionApiCard) {
+                const badge = visionApiCard.querySelector('.card-header .badge');
+                if (badge) {
+                    if (status === 'success') {
+                        badge.className = 'badge bg-success status-badge float-end';
+                        badge.textContent = 'Connected';
+                        console.log('Updated Vision API status badge to "Connected"');
+                    } else {
+                        badge.className = 'badge bg-warning status-badge float-end';
+                        badge.textContent = 'Not Connected';
+                        console.log('Updated Vision API status badge to "Not Connected"');
+                    }
+                }
+            }
+        }
+
+
+        // Tooltip initialization
+        // PayPal status badge update function
+        function updatePayPalStatusBadge(status) {
+            const paypalCard = Array.from(document.querySelectorAll('.card')).find(card =>
+                card.querySelector('h5') && card.querySelector('h5').textContent.includes('PayPal')
+            );
+
+            if (paypalCard) {
+                const badge = paypalCard.querySelector('.card-header .badge');
+                if (badge) {
+                    if (status === 'success') {
+                        badge.className = 'badge bg-success status-badge float-end';
+                        badge.textContent = 'Connected';
+                        console.log('Updated PayPal status badge to "Connected"');
+                    } else {
+                        badge.className = 'badge bg-warning status-badge float-end';
+                        badge.textContent = 'Not Connected';
+                        console.log('Updated PayPal status badge to "Not Connected"');
+                    }
+                }
+            }
+        }
+
+        // PayPal status badge update function (defined earlier)
+        function updatePaypalStatusBadge(status) {
+            const paypalCard = Array.from(document.querySelectorAll('.card')).find(card =>
+                card.querySelector('h5') && card.querySelector('h5').textContent.includes('PayPal')
+            );
+
+            if (paypalCard) {
+                const badge = paypalCard.querySelector('.card-header .badge');
+                if (badge) {
+                    if (status === 'success') {
+                        badge.className = 'badge bg-success status-badge float-end';
+                        badge.textContent = 'Connected';
+                        console.log('Updated PayPal status badge to "Connected"');
+                    } else {
+                        badge.className = 'badge bg-warning status-badge float-end';
+                        badge.textContent = 'Not Connected';
+                        console.log('Updated PayPal status badge to "Not Connected"');
+                    }
+                }
+            }
+        }
+
+        // Function to load settings from Firestore and set them in the form
+        async function loadFirestoreSettings() {
+            try {
+                const response = await fetch('/api/get_current_settings', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                    }
+                });
+
+                if (response.ok) {
+                    const settings = await response.json();
+                    console.log('Settings loaded from Firestore');
+
+                    // Set PayPal settings
+                    if (settings.paypal_mode !== undefined) {
+                        document.getElementById('paypal_mode').value = settings.paypal_mode;
+                    }
+
+                    // PayPal sandbox settings
+                    if (settings.paypal_client_id_sandbox !== undefined) {
+                        document.getElementById('paypal_client_id_sandbox').value = settings.paypal_client_id_sandbox;
+                    }
+                    if (settings.paypal_client_secret_sandbox !== undefined) {
+                        document.getElementById('paypal_client_secret_sandbox').value = settings.paypal_client_secret_sandbox;
+                    }
+
+                    // PayPal live settings
+                    if (settings.paypal_client_id_live !== undefined) {
+                        document.getElementById('paypal_client_id_live').value = settings.paypal_client_id_live;
+                    }
+                    if (settings.paypal_client_secret_live !== undefined) {
+                        document.getElementById('paypal_client_secret_live').value = settings.paypal_client_secret_live;
+                    }
+
+                    // Set Stripe settings
+                    if (settings.stripe_mode !== undefined) {
+                        document.getElementById('stripe_mode').value = settings.stripe_mode;
+                    }
+                    if (settings.stripe_publishable_key_test !== undefined) {
+                        document.getElementById('stripe_publishable_key_test').value = settings.stripe_publishable_key_test;
+                    } else if (settings.stripe_publishable_key !== undefined) {
+                        // Backward compatibility
+                        document.getElementById('stripe_publishable_key_test').value = settings.stripe_publishable_key;
+                    }
+                    if (settings.stripe_secret_key_test !== undefined) {
+                        document.getElementById('stripe_secret_key_test').value = settings.stripe_secret_key_test;
+                    } else if (settings.stripe_secret_key !== undefined) {
+                        // Backward compatibility
+                        document.getElementById('stripe_secret_key_test').value = settings.stripe_secret_key;
+                    }
+                    if (settings.stripe_publishable_key_live !== undefined) {
+                        document.getElementById('stripe_publishable_key_live').value = settings.stripe_publishable_key_live;
+                    }
+                    if (settings.stripe_secret_key_live !== undefined) {
+                        document.getElementById('stripe_secret_key_live').value = settings.stripe_secret_key_live;
+                    }
+
+                    // Set receipt settings
+                    if (settings.issuer_company_name !== undefined) {
+                        document.getElementById('issuer_company_name').value = settings.issuer_company_name;
+                    }
+                    if (settings.issuer_name !== undefined) {
+                        document.getElementById('issuer_name').value = settings.issuer_name;
+                    }
+                    if (settings.issuer_address !== undefined) {
+                        document.getElementById('issuer_address').value = settings.issuer_address;
+                    }
+                    if (settings.issuer_phone !== undefined) {
+                        document.getElementById('issuer_phone').value = settings.issuer_phone;
+                    }
+                    if (settings.issuer_email !== undefined) {
+                        document.getElementById('issuer_email').value = settings.issuer_email;
+                    }
+                    if (settings.default_service_name !== undefined) {
+                        document.getElementById('default_service_name').value = settings.default_service_name;
+                    }
+                    if (settings.service_description_template !== undefined) {
+                        document.getElementById('service_description_template').value = settings.service_description_template;
+                    }
+                    if (settings.receipt_thank_you_message !== undefined) {
+                        document.getElementById('receipt_thank_you_message').value = settings.receipt_thank_you_message;
+                    }
+                    if (settings.customer_name_template !== undefined) {
+                        document.getElementById('customer_name_template').value = settings.customer_name_template;
+                    }
+
+                    // Checkbox settings
+                    if (settings.auto_extract_customer_name !== undefined) {
+                        document.getElementById('auto_extract_customer_name').checked = settings.auto_extract_customer_name;
+                    }
+                    if (settings.auto_generate_receipt !== undefined) {
+                        document.getElementById('auto_generate_receipt').checked = settings.auto_generate_receipt;
+                    }
+
+                    // Update connection status
+                    if (settings.stripe_connection_status === 'connected') {
+                        updateStripeStatusBadge('success');
+                    } else {
+                        updateStripeStatusBadge('warning');
+                    }
+
+                    if (settings.paypal_connection_status === 'connected') {
+                        updatePaypalStatusBadge('success');
+                    } else {
+                        updatePaypalStatusBadge('warning');
+                    }
+
+                    console.log('Applied settings to form');
+                } else {
+                    console.log('Failed to load settings');
+                }
+            } catch (error) {
+                console.error('Settings loading error:', error);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            // Tooltip initialization
+            var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+            if (typeof bootstrap !== 'undefined') {
+                var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+                    return new bootstrap.Tooltip(tooltipTriggerEl);
+                });
+            }
+
+            // Load settings from Firestore on page load
+            // loadFirestoreSettings(); // Temporarily disabled - use server-rendered values
+            
+            // Secret field visibility toggle functionality
+            function setupToggleButton(toggleId, inputId, iconId, actualValue = null) {
+                const toggleBtn = document.getElementById(toggleId);
+                const secretInput = document.getElementById(inputId);
+                const eyeIcon = document.getElementById(iconId);
+                
+                if (toggleBtn && secretInput && eyeIcon) {
+                    let originalValue = secretInput.value;
+                    let isShowingActual = false;
+                    
+                    toggleBtn.addEventListener('click', async function() {
+                        if (secretInput.type === 'password') {
+                            // Switch to password display
+                            secretInput.type = 'text';
+                            eyeIcon.className = 'bi bi-eye-slash';
+                            
+                            // Get actual value if masked
+                            if (originalValue && originalValue.includes('*') && !isShowingActual) {
+                                try {
+                                    const response = await fetch('/api/get_unmasked_value', {
+                                        method: 'POST',
+                                        headers: {
+                                            'Content-Type': 'application/json',
+                                            'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                                        },
+                                        body: JSON.stringify({
+                                            field_name: inputId
+                                        })
+                                    });
+                                    
+                                    if (response.ok) {
+                                        const result = await response.json();
+                                        if (result.success && result.value) {
+                                            secretInput.value = result.value;
+                                            isShowingActual = true;
+                                        }
+                                    }
+                                } catch (error) {
+                                    console.error('Failed to get actual value:', error);
+                                }
+                            }
+                        } else {
+                            // Switch to password hidden
+                            secretInput.type = 'password';
+                            eyeIcon.className = 'bi bi-eye';
+                            
+                            // Restore original masked value
+                            if (isShowingActual) {
+                                secretInput.value = originalValue;
+                                isShowingActual = false;
+                            }
+                        }
+                    });
+                }
+            }
+            
+            // Apply eye icon functionality to each secret field
+            setupToggleButton('togglePaypalSecretSandbox', 'paypal_client_secret_sandbox', 'eyeIconPaypalSecretSandbox');
+            setupToggleButton('togglePaypalSecretLive', 'paypal_client_secret_live', 'eyeIconPaypalSecretLive');
+            setupToggleButton('toggleStripeSecretTest', 'stripe_secret_key_test', 'eyeIconStripeSecretTest');
+            setupToggleButton('toggleStripeSecretLive', 'stripe_secret_key_live', 'eyeIconStripeSecretLive');
+            setupToggleButton('toggleVisionApiKey', 'google_vision_api_key', 'eyeIconVisionApiKey');
+        });
+    </script>
+</body>
+</html>

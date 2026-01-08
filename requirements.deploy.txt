@@ -1,0 +1,36 @@
+# 最小限の依存関係（Firestore設定同期修正用）
+Flask==2.2.5
+Werkzeug==2.2.3
+Flask-WTF==1.1.1
+Flask-Session==0.5.0
+Flask-Login==0.6.2
+WTForms==3.0.1
+Jinja2==3.1.2
+
+# 決済システム
+stripe==7.0.0
+paypalrestsdk==1.13.1
+
+# PDF処理
+pdfplumber==0.9.0
+PyPDF2==3.0.1
+pdf2image==1.16.3
+pytesseract==0.3.10
+Pillow==10.0.1
+
+# Google Cloud
+google-cloud-firestore==2.11.1
+
+# HTTP通信
+requests==2.31.0
+urllib3==1.26.18
+
+# セキュリティ
+cryptography==41.0.7
+bcrypt==4.1.2
+
+# WSGI
+gunicorn==20.1.0
+
+# 環境変数
+python-dotenv==1.0.0
